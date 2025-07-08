@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools >= 77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "burp_extranet"
+version = "0.0.1"
+authors = [
+  { name="Mateus Marques", email="mateus.marques@gruponatureza.com.br" },
+]
+description = "Solução alternativa para bots da Extranet, através de engenharia reversa de API"
+readme = "README.md"
+requires-python = ">=3.9"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+license = { text = "MIT" }
+dependencies = [
+    "requests",
+    "mkdocs",
+    "mkdocs-material",
+    "mkdocstrings[python]",
+    "setuptools"
+]
+
+#[project.optional-dependencies]
+#dev = [
+#    "pytest >=7.0",
+#    "black >=23.0"
+#]
+
+[project.urls]
+Homepage = "https://github.com/gn-mm/burp_extranet"
+Issues = "https://github.com/gn-mm/burp_extranet/issues"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
