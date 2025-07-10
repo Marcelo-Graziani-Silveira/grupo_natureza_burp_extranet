@@ -1,0 +1,142 @@
+"""
+Sistema de autenticação OAuth2 para Extranet
+"""
+import re
+import requests
+from urllib.parse import urlparse, parse_qs
+from typing import Dict, Any, Tuple
+
+from .config import ExtranetConfig
+from .utils import generate_pkce
+
+
+class URLBuilder:
+    """Construtor de URLs para autenticação OAuth2"""
+    
+    def __init__(self, config: Dict[str, Any]):
+        self.config = config
+        self.verifier, self.challenge = generate_pkce()
+    
+    def get_auth_url(self) -> str:
+        """Gera URL de autorização OAuth2"""
+        return (
+            f"{self.config['base_url']}/oauth2/v2.0/authorize"
+            f"?p={self.config['apigee']}"
+            f"&client_id={self.config['client_id']}"
+            f"&redirect_uri={self.config['redirect_url']}"
+            f"&response_type=code"
+            f"&scope=openid%20email%20https%3A%2F%2Fgboticariob2c.onmicrosoft.com%2F{self.config['resource_id']}%2Fextranet.api%20offline_access"
+            f"&code_challenge={self.challenge}"
+            f"&code_challenge_method=S256"
+            f"&response_mode=query"
+        )
+    
+    def get_login_url(self, state_value: str) -> str:
+        """Gera URL para login"""
+        return (
+            f"{self.config['base_url']}/{self.config['apigee']}" 
+            f"/SelfAsserted?tx={state_value}&p={self.config['apigee']}"
+        )
+    
+    def get_location_url(self, state_value: str, csrf_token: str) -> str:
+        """Gera URL para confirmação de login"""
+        return (
+            f"{self.config['base_url']}/{self.config['apigee']}"
+            f"/api/CombinedSigninAndSignup/confirmed?rememberMe=false"
+            f"&csrf_token={csrf_token}&tx=StateProperties={state_value}"
+            f"&p={self.config['apigee']}"
+        )
+    
+    def get_token_url(self) -> str:
+        """Gera URL para troca de token"""
+        return f"{self.config['base_url']}/oauth2/v2.0/token?p={self.config['apigee']}"
+
+
+class Authenticator:
+    """Serviço de autenticação OAuth2"""
+    
+    def __init__(self):
+        self.config = ExtranetConfig.get_auth_config()
+        self.url_builder = URLBuilder(self.config)
+        self.session = requests.Session()
+    
+    def authenticate(self, username: str, password: str) -> Tuple[Dict[str, Any], requests.Session]:
+        """
+        Realiza autenticação completa OAuth2
+        
+        Args:
+            username: Nome de usuário
+            password: Senha
+            
+        Returns:
+            Tuple[Dict, Session]: Dados do token e sessão autenticada
+        """
+        # Passo 1: Obter token de estado
+        auth_url = self.url_builder.get_auth_url()
+        state_value = self._fetch_state_token(auth_url)
+        
+        # Passo 2: Enviar credenciais
+        login_url = self.url_builder.get_login_url(state_value)
+        self._submit_credentials(login_url, username, password)
+        
+        # Passo 3: Obter código de autorização
+        csrf_token = self.session.cookies['x-ms-cpim-csrf']
+        location_url = self.url_builder.get_location_url(state_value, csrf_token)
+        auth_code = self._get_auth_code(location_url)
+        
+        # Passo 4: Trocar por tokens
+        token_data = self._exchange_for_token(auth_code)
+        
+        return token_data, self.session
+    
+    def _fetch_state_token(self, auth_url: str) -> str:
+        """Obtém token de estado da página de autorização"""
+        response = self.session.get(auth_url, headers=self.config['headers'])
+        state_match = re.search(r'"transId":"(StateProperties=[^"]+)"', response.text)
+        if not state_match:
+            raise Exception("StateProperties não encontrado")
+        return state_match.group(1)
+    
+    def _submit_credentials(self, login_url: str, username: str, password: str):
+        """Envia credenciais de login"""
+        response = self.session.post(
+            url=login_url,
+            headers={
+                'X-Csrf-Token': self.session.cookies.get('x-ms-cpim-csrf', ''),
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Origin': 'https://login.extranet.grupoboticario.com.br',
+                'Referer': self.url_builder.get_auth_url(),
+                'User-Agent': self.config['headers']['User-Agent'],
+            },
+            data={
+                'request_type': 'RESPONSE',
+                'signInName': username,
+                'password': password
+            }
+        )
+        if not (response.status_code == 200 and '"status":"200"' in response.text):
+            raise Exception("Falha na autenticação")
+    
+    def _get_auth_code(self, location_url: str) -> str:
+        """Obtém código de autorização do redirecionamento"""
+        response = self.session.get(location_url, allow_redirects=False)
+        location = response.headers['Location']
+        return parse_qs(urlparse(location).query)['code'][0]
+    
+    def _exchange_for_token(self, auth_code: str) -> Dict[str, Any]:
+        """Troca código de autorização por token de acesso"""
+        response = self.session.post(
+            url=self.url_builder.get_token_url(),
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            data={
+                'client_id': self.config['client_id'],
+                'code': auth_code,
+                'redirect_uri': self.config['redirect_url'],
+                'code_verifier': self.url_builder.verifier,
+                'grant_type': 'authorization_code'
+            }
+        )
+        if response.status_code != 200:
+            raise Exception("Falha ao obter token de acesso")
+        return response.json() 
