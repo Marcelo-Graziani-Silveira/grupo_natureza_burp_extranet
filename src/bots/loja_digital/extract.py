@@ -6,28 +6,30 @@ from extranet.client import ExtranetClient
 from extranet.endpoints import Endpoint
 from utils.path import get_login_from_json, get_download_paths
 
+from utils.logger import setup_logger
+logger = setup_logger(__name__)
+
+
 def main():
-    """Função principal que executa o download real"""
-    print("=== Sistema Extranet - Download Real ===")
-    
+    logger.info("=== Starting Extranet Download ===")
     try:
-        # Obter credenciais
-        print("Obtendo credenciais...")
+        logger.debug("Obtendo credenciais...")
         creds = get_login_from_json(filename_in_credpath='login_extranet.json')
-        print(f"Usuário: {creds['user']}")
-        
-        # Obter caminhos de download
-        print("Configurando caminhos...")
-        paths = get_download_paths(
-            subdirname='bot_loja_digital',
-            extradirs=['rawdata_hist', 'tratado_hist']
-        )
+        logger.debug(f"Usuário: {creds['user']}")
+
+
+        logger.debug("Configurando caminhos...")
+        paths = get_download_paths(subdirname='bot_loja_digital', extradirs=['rawdata_hist', 'tratado_hist'])
         savepath = paths['rawdata']
-        
-        # 4. Criar cliente e autenticar
+        logger.debug("Using save path: %s", savepath)
+
+
+        logger.debug("Autenticando no Extranet...")
         client = ExtranetClient()
         client.authenticate(creds['user'], creds['password'])
-        
+
+
+        logger.debug("Configurando endpoint...")
         endpoint_loja_digital = Endpoint(
             label = "loja_digital",
             route = "performance-indicators",
@@ -52,14 +54,14 @@ def main():
             }
         )
 
+
+        logger.debug("Fazendo download pelo endpoint...")
         client.download_from_endpoint(endpoint=endpoint_loja_digital, savepath=savepath)
-            
+
     except FileNotFoundError as e:
-        print(f"Erro de configuração: {e}")
-        
+        logger.error("Configuration error: %s", e)
     except Exception as e:
-        print(f"Erro durante execução: {e}")
-        print(f"Tipo de erro: {type(e).__name__}")
+        logger.exception("Runtime error occurred: %s", e)
 
 
 if __name__ == "__main__":

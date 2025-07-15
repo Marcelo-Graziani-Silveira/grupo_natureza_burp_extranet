@@ -8,6 +8,9 @@ from extranet.authenticator import Authenticator
 from extranet.endpoints import Endpoint
 from utils.path import generate_unique_filename
 
+from utils.logger import setup_logger
+logger = setup_logger(__name__)
+
 
 class ExtranetClient:
     """
@@ -23,6 +26,7 @@ class ExtranetClient:
         self._authenticator = None
         self._session = None
         self._token_data = None
+        logger.debug("ExtranetClient initialized")
 
     def authenticate(self, username: str, password: str) -> Dict[str, Any]:
         """
@@ -35,17 +39,23 @@ class ExtranetClient:
         Returns:
             Dict: Dados do token de acesso
         """
+        logger.info("Starting authentication process")
         self._authenticator = Authenticator()
 
-        print("Autenticando...")
-        self._token_data, self._session = self._authenticator.authenticate(username, password)
-
-        print(f"Autenticação bem-sucedida! Token expira em: {self._token_data.get('expires_in', 'N/A')}s")
-
-        return self._token_data
+        try:
+            self._token_data, self._session = self._authenticator.authenticate(username, password)
+            logger.info(
+                "Authentication successful! Token expires in: %ss", 
+                self._token_data.get('expires_in', 'N/A')
+            )
+            return self._token_data
+        except Exception as e:
+            logger.exception("Authentication failed: %s", e)
+            raise
 
     def fetch_download_url(self, endpoint: Endpoint) -> str:
         """Obtém URL de download dos indicadores"""
+        logger.debug("Fetching download URL for endpoint: %s", endpoint.label)
         if not self._session or not self._token_data:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
 
@@ -57,8 +67,14 @@ class ExtranetClient:
         response = self._session.get(url=url, headers=headers, params=endpoint.params)
 
         if response.status_code != 200:
-            raise Exception(f"Falha na requisição: {response.status_code}")
-
+            logger.error(
+                "API request failed: %s - %s", 
+                response.status_code, 
+                response.text[:100]  # Log first 100 chars only
+            )
+            raise Exception(f"API request failed: {response.status_code}")
+        
+        logger.debug("Successfully retrieved download URL")
         return response.json()['data']
 
     def download_file(self, url: str, filepath: Path):
@@ -69,6 +85,7 @@ class ExtranetClient:
             url: URL do arquivo
             save_path: Caminho para salvar o arquivo
         """
+        logger.info("Downloading file from: %s", url)
         if not self._session:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
         response = self._session.get(url)
@@ -76,6 +93,7 @@ class ExtranetClient:
             for chunk in response.iter_content(chunk_size=8192):
                 if chunk:
                     f.write(chunk)
+        logger.debug("File downloaded successfully to: %s", filepath)
 
     def download_from_endpoint(self, endpoint: Endpoint, savepath: Path):
         """
@@ -89,11 +107,9 @@ class ExtranetClient:
         Returns:
             str: Caminho completo do arquivo salvo
         """
+        logger.info("Downloading %s data", endpoint.label)
         if not self._authenticator:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
-
-        # Fazer download
-        print(f"Fazendo download de {endpoint.label}...")
 
         # Obter URL de download
         download_url = self.fetch_download_url(endpoint)
@@ -106,10 +122,11 @@ class ExtranetClient:
         # Fazer download
         self.download_file(download_url, filepath)
 
-        # Verificar se o arquivo foi baixado corretamente
         if os.path.exists(filepath) and os.path.getsize(filepath) > 0:
-            print(f"Download concluído com sucesso!")
-            print(f"   Arquivo salvo em: {filepath}")
-            print(f"   Tamanho do arquivo: {os.path.getsize(filepath)} bytes")
+            logger.info(
+                "Download completed - Size: %s bytes - Path: %s",
+                os.path.getsize(filepath),
+                filepath
+            )
         else:
-            print("Erro: Arquivo não foi baixado corretamente")
+            logger.error("File download failed - Path: %s", filepath)

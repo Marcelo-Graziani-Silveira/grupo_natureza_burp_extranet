@@ -1,15 +1,10 @@
 import os
 import json
 from pathlib import Path
-from typing import TypedDict, Dict, List
+from typing import Dict, List
 import time
 import random
 import string
-
-
-class Creds(TypedDict):
-    user: str
-    password: str
 
 
 def get_std_basepath() -> Path:
@@ -38,7 +33,7 @@ def get_data_path() -> Path:
     return datapath
 
 
-def get_login_from_json(filename_in_credpath: str) -> Creds:
+def get_login_from_json(filename_in_credpath: str) -> Dict[str, str]:
     """Obtém as credenciais de login do Extranet"""
     creds_file = get_credentials_path() / filename_in_credpath
     if not creds_file.exists():

@@ -8,6 +8,8 @@ from typing import Dict, Any, Tuple
 from .config import ExtranetConfig
 from utils.crypto import generate_pkce
 
+from utils.logger import setup_logger
+logger = setup_logger(__name__)
 
 class URLBuilder:
     """Construtor de URLs para autenticação OAuth2"""
@@ -70,34 +72,45 @@ class Authenticator:
         Returns:
             Tuple[Dict, Session]: Dados do token e sessão autenticada
         """
-        # Passo 1: Obter token de estado
-        auth_url = self.url_builder.get_auth_url()
-        state_value = self._fetch_state_token(auth_url)
-
-        # Passo 2: Enviar credenciais
-        login_url = self.url_builder.get_login_url(state_value)
-        self._submit_credentials(login_url, username, password)
-
-        # Passo 3: Obter código de autorização
-        csrf_token = self.session.cookies['x-ms-cpim-csrf']
-        location_url = self.url_builder.get_location_url(state_value, csrf_token)
-        auth_code = self._get_auth_code(location_url)
-
-        # Passo 4: Trocar por tokens
-        token_data = self._exchange_for_token(auth_code)
-
-        return token_data, self.session
+        logger.info("Initiating OAuth2 authentication")
+        try:
+            # Step 1
+            auth_url = self.url_builder.get_auth_url()
+            state_value = self._fetch_state_token(auth_url)
+            logger.debug("Obtained state token: %s", state_value[:8] + "...")  # Partial token
+            
+            # Step 2
+            login_url = self.url_builder.get_login_url(state_value)
+            self._submit_credentials(login_url, username, password)
+            logger.debug("Credentials submitted successfully")
+            
+            # Step 3
+            csrf_token = self.session.cookies['x-ms-cpim-csrf']
+            location_url = self.url_builder.get_location_url(state_value, csrf_token)
+            auth_code = self._get_auth_code(location_url)
+            logger.debug("Obtained authorization code")
+            
+            # Step 4
+            token_data = self._exchange_for_token(auth_code)
+            logger.info("Token exchange successful")
+            return token_data, self.session
+        except Exception as e:
+            logger.exception("Authentication process failed: %s", e)
+            raise
 
     def _fetch_state_token(self, auth_url: str) -> str:
         """Obtém token de estado da página de autorização"""
+        logger.debug("Fetching state token from: %s", auth_url)
         response = self.session.get(auth_url, headers=self.config['headers'])
         state_match = re.search(r'"transId":"(StateProperties=[^"]+)"', response.text)
         if not state_match:
-            raise Exception("StateProperties não encontrado")
+            logger.error("StateProperties not found in response")
+            raise Exception("StateProperties not found")
         return state_match.group(1)
 
     def _submit_credentials(self, login_url: str, username: str, password: str):
         """Envia credenciais de login"""
+        logger.debug("Submitting credentials to: %s", login_url)
         response = self.session.post(
             url=login_url,
             headers={
@@ -115,16 +128,20 @@ class Authenticator:
             }
         )
         if not (response.status_code == 200 and '"status":"200"' in response.text):
-            raise Exception("Falha na autenticação")
+            logger.error("Authentication failed - Status: %s - Response: %s", 
+                         response.status_code, response.text[:100])
+            raise Exception("Authentication failed")
 
     def _get_auth_code(self, location_url: str) -> str:
         """Obtém código de autorização do redirecionamento"""
+        logger.debug("Retrieving auth code from: %s", location_url)
         response = self.session.get(location_url, allow_redirects=False)
         location = response.headers['Location']
         return parse_qs(urlparse(location).query)['code'][0]
 
     def _exchange_for_token(self, auth_code: str) -> Dict[str, Any]:
         """Troca código de autorização por token de acesso"""
+        logger.debug("Exchanging auth code for tokens")
         response = self.session.post(
             url=self.url_builder.get_token_url(),
             headers={"Content-Type": "application/x-www-form-urlencoded"},
@@ -137,5 +154,7 @@ class Authenticator:
             }
         )
         if response.status_code != 200:
-            raise Exception("Falha ao obter token de acesso")
-        return response.json() 
+            logger.error("Token exchange failed - Status: %s - Response: %s",
+                         response.status_code, response.text[:100])
+            raise Exception("Token exchange failed")
+        return response.json()
