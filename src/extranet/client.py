@@ -14,43 +14,59 @@ logger = setup_logger(__name__)
 
 class ExtranetClient:
     """
-    Cliente principal do Extranet que combina autenticação e API
+    Cliente unificado para integração com o sistema Extranet
+
+    Combina funcionalidades de autenticação e acesso à API em uma interface simplificada
     """
 
     def __init__(self):
         self._authenticator = None
         self._session = None
         self._token_data = None
-        logger.debug("ExtranetClient initialized")
+        logger.debug("ExtranetClient inicializado")
 
     def authenticate(self, username: str, password: str) -> Dict[str, Any]:
         """
-        Realiza autenticação no sistema
+        Realiza a autenticação no sistema Extranet
 
         Args:
-            username: Nome de usuário
-            password: Senha
+            username: Nome de usuário para login
+            password: Senha do usuário
 
         Returns:
-            Dict: Dados do token de acesso
+            Dict: Dicionário contendo os dados do token de acesso (access_token, refresh_token, etc)
+
+        Raises:
+            Exception: Caso a autenticação falhe
         """
-        logger.info("Starting authentication process")
+        logger.info("Iniciando processo de autenticação")
         self._authenticator = Authenticator()
 
         try:
             self._token_data, self._session = self._authenticator.authenticate(username, password)
             logger.info(
-                "Authentication successful! Token expires in: %ss", 
+                "Autenticação bem-sucedida! Token expira em: %ss", 
                 self._token_data.get('expires_in', 'N/A')
             )
             return self._token_data
         except Exception as e:
-            logger.exception("Authentication failed: %s", e)
+            logger.exception("Falha na autenticação: %s", e)
             raise
 
     def fetch_download_url(self, endpoint: Endpoint) -> str:
-        """Obtém URL de download dos indicadores"""
-        logger.debug("Fetching download URL for endpoint: %s", endpoint.label)
+        """
+        Obtém a URL para download dos dados de um endpoint específico
+
+        Args:
+            endpoint: Objeto Endpoint configurado para o recurso desejado
+
+        Returns:
+            str: URL para download dos dados
+
+        Raises:
+            Exception: Se o cliente não estiver autenticado ou ocorrer erro na requisição
+        """
+        logger.debug("Obtendo URL de download para endpoint: %s", endpoint.label)
         if not self._session or not self._token_data:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
 
@@ -63,24 +79,27 @@ class ExtranetClient:
 
         if response.status_code != 200:
             logger.error(
-                "API request failed: %s - %s", 
+                "Requisição à API falhou: %s - %s", 
                 response.status_code, 
-                response.text[:100]  # Log first 100 chars only
+                response.text[:100]  # Log apenas dos primeiros 100 caracteres
             )
-            raise Exception(f"API request failed: {response.status_code}")
-        
-        logger.debug("Successfully retrieved download URL")
+            raise Exception(f"Requisição à API falhou: {response.status_code}")
+
+        logger.debug("URL de download obtida com sucesso")
         return response.json()['data']
 
     def download_file(self, url: str, filepath: Path) -> None:
         """
-        Faz download de um arquivo
+        Realiza o download de um arquivo e salva localmente
 
         Args:
-            url: URL do arquivo
-            save_path: Caminho para salvar o arquivo
+            url: URL completa para download do arquivo
+            filepath: Caminho completo (com nome do arquivo) onde será salvo
+
+        Raises:
+            Exception: Se o cliente não estiver autenticado
         """
-        logger.info("Downloading file from: %s", url)
+        logger.info("Fazendo download do arquivo: %s", url)
         if not self._session:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
         response = self._session.get(url)
@@ -88,13 +107,20 @@ class ExtranetClient:
             for chunk in response.iter_content(chunk_size=8192):
                 if chunk:
                     f.write(chunk)
-        logger.debug("File downloaded successfully to: %s", filepath)
+        logger.debug("Arquivo salvo com sucesso em: %s", filepath)
 
     def download_from_endpoint(self, endpoint: Endpoint, savepath: Path) -> None:
         """
-        Faz download dos indicadores de performance
+        Fluxo completo para download de dados de um endpoint
+
+        Args:
+            endpoint: Endpoint configurado com os parâmetros necessários
+            savepath: Diretório onde o arquivo será salvo
+
+        Raises:
+            Exception: Se o cliente não estiver autenticado ou ocorrer erro no download
         """
-        logger.info("Downloading %s data", endpoint.label)
+        logger.info("Iniciando download de dados para: %s", endpoint.label)
         if not self._authenticator:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
 
@@ -106,14 +132,14 @@ class ExtranetClient:
         filename = generate_unique_filename(basename=endpoint.label)
         filepath = savepath/filename
 
-        # Fazer download
+        # Executar download
         self.download_file(download_url, filepath)
 
         if os.path.exists(filepath) and os.path.getsize(filepath) > 0:
             logger.info(
-                "Download completed - Size: %s bytes - Path: %s",
+                "Download concluído - Tamanho: %s bytes - Caminho: %s",
                 os.path.getsize(filepath),
                 filepath
             )
         else:
-            logger.error("File download failed - Path: %s", filepath)
+            logger.error("Falha no download do arquivo - Caminho: %s", filepath)

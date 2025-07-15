@@ -19,10 +19,10 @@ class ExtranetConfig:
     DEFAULT_HEADERS = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
     }
-    
+
     @classmethod
     def get_auth_config(cls) -> Dict[str, Any]:
-        """Retorna configurações para autenticação"""
+        """Retorna as configurações necessárias para o processo de autenticação"""
         return {
             "base_url": cls.BASE_URL,
             "client_id": cls.CLIENT_ID,
@@ -31,12 +31,12 @@ class ExtranetConfig:
             "apigee": cls.APIGEE,
             "headers": cls.DEFAULT_HEADERS
         }
-    
+
     @classmethod
     def get_api_config(cls) -> Dict[str, Any]:
-        """Retorna configurações para API"""
+        """Retorna as configurações necessárias para interação com a API"""
         return {
             "api_base_url": cls.API_BASE_URL,
             "api_key": cls.API_KEY,
             "headers": cls.DEFAULT_HEADERS
-        } 
+        }

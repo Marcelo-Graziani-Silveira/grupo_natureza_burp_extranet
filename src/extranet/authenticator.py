@@ -12,14 +12,14 @@ from utils.logger import setup_logger
 logger = setup_logger(__name__)
 
 class URLBuilder:
-    """Construtor de URLs para autenticação OAuth2"""
-    
+    """Construtor de URLs para o fluxo de autenticação OAuth2"""
+
     def __init__(self, config: Dict[str, Any]):
         self.config = config
         self.verifier, self.challenge = generate_pkce()
-    
+
     def get_auth_url(self) -> str:
-        """Gera URL de autorização OAuth2"""
+        """Gera URL para solicitação de autorização OAuth2"""
         return (
             f"{self.config['base_url']}/oauth2/v2.0/authorize"
             f"?p={self.config['apigee']}"
@@ -31,30 +31,30 @@ class URLBuilder:
             f"&code_challenge_method=S256"
             f"&response_mode=query"
         )
-    
+
     def get_login_url(self, state_value: str) -> str:
-        """Gera URL para login"""
+        """Gera URL para página de login"""
         return (
             f"{self.config['base_url']}/{self.config['apigee']}" 
             f"/SelfAsserted?tx={state_value}&p={self.config['apigee']}"
         )
-    
+
     def get_location_url(self, state_value: str, csrf_token: str) -> str:
-        """Gera URL para confirmação de login"""
+        """Gera URL para confirmação do login"""
         return (
             f"{self.config['base_url']}/{self.config['apigee']}"
             f"/api/CombinedSigninAndSignup/confirmed?rememberMe=false"
             f"&csrf_token={csrf_token}&tx=StateProperties={state_value}"
             f"&p={self.config['apigee']}"
         )
-    
+
     def get_token_url(self) -> str:
-        """Gera URL para troca de token"""
+        """Gera URL para endpoint de troca de tokens"""
         return f"{self.config['base_url']}/oauth2/v2.0/token?p={self.config['apigee']}"
 
 
 class Authenticator:
-    """Serviço de autenticação OAuth2"""
+    """Gerenciador do processo completo de autenticação OAuth2"""
 
     def __init__(self):
         self.config = ExtranetConfig.get_auth_config()
@@ -63,54 +63,56 @@ class Authenticator:
 
     def authenticate(self, username: str, password: str) -> Tuple[Dict[str, Any], requests.Session]:
         """
-        Realiza autenticação completa OAuth2
+        Executa o fluxo completo de autenticação OAuth2
 
         Args:
-            username: Nome de usuário
-            password: Senha
+            username: Nome de usuário para login
+            password: Senha do usuário
 
         Returns:
-            Tuple[Dict, Session]: Dados do token e sessão autenticada
+            Tuple[Dict, Session]: Tupla contendo:
+                - Dados do token de acesso (access_token, refresh_token, etc)
+                - Sessão HTTP autenticada
         """
-        logger.info("Initiating OAuth2 authentication")
+        logger.info("Iniciando processo de autenticação OAuth2")
         try:
-            # Step 1
+            # Etapa 1: Obter token de estado
             auth_url = self.url_builder.get_auth_url()
             state_value = self._fetch_state_token(auth_url)
-            logger.debug("Obtained state token: %s", state_value[:8] + "...")  # Partial token
-            
-            # Step 2
+            logger.debug("Token de estado obtido: %s", state_value[:8] + "...")  # Token parcial
+
+            # Etapa 2: Submeter credenciais
             login_url = self.url_builder.get_login_url(state_value)
             self._submit_credentials(login_url, username, password)
-            logger.debug("Credentials submitted successfully")
-            
-            # Step 3
+            logger.debug("Credenciais submetidas com sucesso")
+
+            # Etapa 3: Obter código de autorização
             csrf_token = self.session.cookies['x-ms-cpim-csrf']
             location_url = self.url_builder.get_location_url(state_value, csrf_token)
             auth_code = self._get_auth_code(location_url)
-            logger.debug("Obtained authorization code")
-            
-            # Step 4
+            logger.debug("Código de autorização obtido")
+
+            # Etapa 4: Trocar código por token
             token_data = self._exchange_for_token(auth_code)
-            logger.info("Token exchange successful")
+            logger.info("Troca de token realizada com sucesso")
             return token_data, self.session
         except Exception as e:
-            logger.exception("Authentication process failed: %s", e)
+            logger.exception("Falha no processo de autenticação: %s", e)
             raise
 
     def _fetch_state_token(self, auth_url: str) -> str:
-        """Obtém token de estado da página de autorização"""
-        logger.debug("Fetching state token from: %s", auth_url)
+        """Extrai o token de estado da resposta da requisição de autorização"""
+        logger.debug("Buscando token de estado em: %s", auth_url)
         response = self.session.get(auth_url, headers=self.config['headers'])
         state_match = re.search(r'"transId":"(StateProperties=[^"]+)"', response.text)
         if not state_match:
-            logger.error("StateProperties not found in response")
-            raise Exception("StateProperties not found")
+            logger.error("StateProperties não encontrado na resposta")
+            raise Exception("StateProperties não encontrado")
         return state_match.group(1)
 
     def _submit_credentials(self, login_url: str, username: str, password: str) -> None:
-        """Envia credenciais de login"""
-        logger.debug("Submitting credentials to: %s", login_url)
+        """Envia as credenciais do usuário para autenticação"""
+        logger.debug("Enviando credenciais para: %s", login_url)
         response = self.session.post(
             url=login_url,
             headers={
@@ -128,20 +130,20 @@ class Authenticator:
             }
         )
         if not (response.status_code == 200 and '"status":"200"' in response.text):
-            logger.error("Authentication failed - Status: %s - Response: %s", 
+            logger.error("Falha na autenticação - Status: %s - Resposta: %s", 
                          response.status_code, response.text[:100])
-            raise Exception("Authentication failed")
+            raise Exception("Falha na autenticação")
 
     def _get_auth_code(self, location_url: str) -> str:
-        """Obtém código de autorização do redirecionamento"""
-        logger.debug("Retrieving auth code from: %s", location_url)
+        """Extrai o código de autorização da URL de redirecionamento"""
+        logger.debug("Obtendo código de autorização de: %s", location_url)
         response = self.session.get(location_url, allow_redirects=False)
         location = response.headers['Location']
         return parse_qs(urlparse(location).query)['code'][0]
 
     def _exchange_for_token(self, auth_code: str) -> Dict[str, Any]:
-        """Troca código de autorização por token de acesso"""
-        logger.debug("Exchanging auth code for tokens")
+        """Realiza a troca do código de autorização por tokens de acesso"""
+        logger.debug("Realizando troca de código por token")
         response = self.session.post(
             url=self.url_builder.get_token_url(),
             headers={"Content-Type": "application/x-www-form-urlencoded"},
@@ -154,7 +156,7 @@ class Authenticator:
             }
         )
         if response.status_code != 200:
-            logger.error("Token exchange failed - Status: %s - Response: %s",
+            logger.error("Falha na troca de token - Status: %s - Resposta: %s",
                          response.status_code, response.text[:100])
-            raise Exception("Token exchange failed")
+            raise Exception("Falha na troca de token")
         return response.json()

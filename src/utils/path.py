@@ -14,7 +14,7 @@ def get_std_basepath() -> Path:
 
 
 def get_credentials_path() -> Path:
-    """Obtém o caminho onde serão armazenados dadaos baseado no sistema operacional"""
+    """Obtém o caminho onde serão armazenados as credenciais baseado no sistema operacional"""
     credpath = os.getenv('CRED_PATH')
     if not credpath:
         credpath = get_std_basepath() / ".rpas_natureza_creds"
@@ -24,7 +24,7 @@ def get_credentials_path() -> Path:
 
 
 def get_data_path() -> Path:
-    """Obtém o caminho das credenciais baseado no sistema operacional"""
+    """Obtém o caminho para armazenamento de dados baseado no sistema operacional"""
     datapath = os.getenv('DATA_PATH')
     if not datapath:
         datapath = get_std_basepath() / ".rpas_natureza_data"
@@ -34,7 +34,7 @@ def get_data_path() -> Path:
 
 
 def get_login_from_json(credfile: str) -> Dict[str, str]:
-    """Obtém as credenciais de login do Extranet"""
+    """Obtém as credenciais de login do Extranet a partir de um arquivo JSON"""
     creds_file = get_credentials_path() / credfile
     if not creds_file.exists():
         raise FileNotFoundError(
@@ -46,7 +46,16 @@ def get_login_from_json(credfile: str) -> Dict[str, str]:
 
 
 def setup_download_paths(subdirname: str, extradirs: List[str]) -> Dict[str, Path]:
-    """Obtém os caminhos de download baseados no sistema operacional"""
+    """
+    Configura e retorna os caminhos de download baseados no sistema operacional
+
+    Args:
+        subdirname: Nome do subdiretório principal
+        extradirs: Lista de diretórios adicionais a serem criados
+
+    Returns:
+        Dicionário com os caminhos criados
+    """
     data_base = get_data_path() / subdirname
     dict_paths = {
         "rawdata": data_base / "rawdata",
@@ -62,22 +71,22 @@ def setup_download_paths(subdirname: str, extradirs: List[str]) -> Dict[str, Pat
 
 def generate_unique_filename(basename: str, extension: str = "csv") -> str:
     """
-    Generates a unique filename with:
-    - Basename (e.g., "performance_report")
-    - Current timestamp (YYYY-MM-DD_HH-MM-SS)
-    - Random 6-character ID (e.g., "A3F9K2")
-    
-    Example output: "performance_report_2025-07-15_14-30-45_A3F9K2.csv"
+    Gera um nome de arquivo único contendo:
+    - Nome base (ex: "relatorio_desempenho")
+    - Timestamp atual (formato YYYY-MM-DD_HH-MM-SS)
+    - ID aleatório de 6 caracteres (ex: "A3F9K2")
+
+    Exemplo de saída: "relatorio_desempenho_2025-07-15_14-30-45_A3F9K2.csv"
     """
-    # Get current time in structured format
+    # Obtém o timestamp atual no formato especificado
     timestamp = time.strftime("%Y-%m-%d_%H-%M-%S")
-    
-    # Generate a random 6-character ID (letters + digits)
+
+    # Gera um ID aleatório de 6 caracteres (letras e dígitos)
     random_id = ''.join(
         random.choices(string.ascii_uppercase + string.digits, k=6)
     )
-    
-    # Combine all parts
+
+    # Combina todas as partes
     filename = f"{basename}_{timestamp}_{random_id}.{extension}"
-    
+
     return filename

@@ -1,6 +1,5 @@
 """
-Exemplo real de uso do sistema Extranet refatorado
-Baseado no bot loja_digital/extract.py mas usando a nova arquitetura
+Rotina de download, que executa a autenticação da Extranet e baixa arquivos dos respectivos endpoints
 """
 from typing import List
 from pathlib import Path
@@ -12,10 +11,22 @@ logger = setup_logger(__name__)
 
 
 def download(endpoints: List[Endpoint], savepath: Path, credfile: str = 'login_extranet.json') -> None:
-    logger.info("=== Starting Extranet Download ===")
-    logger.debug("Using save path: %s", savepath)
+    """
+    Executa o fluxo completo de download de dados do Extranet
+
+    Args:
+        endpoints: Lista de endpoints configurados para download
+        savepath: Diretório onde os arquivos serão salvos
+        credfile: Nome do arquivo de credenciais (padrão: 'login_extranet.json')
+
+    Raises:
+        FileNotFoundError: Se o arquivo de credenciais não for encontrado
+        Exception: Para outros erros durante a execução
+    """
+    logger.info("=== Iniciando Download do Extranet ===")
+    logger.debug("Usando diretório de saída: %s", savepath)
     try:
-        logger.info("Obtendo credenciais a partir de %s...", get_credentials_path() / credfile)
+        logger.info("Obtendo credenciais de %s...", get_credentials_path() / credfile)
         creds = get_login_from_json(credfile=credfile)
         logger.info(f"Usuário: {creds['user']}")
 
@@ -24,10 +35,10 @@ def download(endpoints: List[Endpoint], savepath: Path, credfile: str = 'login_e
         client.authenticate(creds['user'], creds['password'])
 
         for endpoint in endpoints:
-            logger.info("Fazendo download pelo endpoint %s...", endpoint.label)
+            logger.info("Processando endpoint %s...", endpoint.label)
             client.download_from_endpoint(endpoint=endpoint, savepath=savepath)
 
     except FileNotFoundError as e:
-        logger.error("Configuration error: %s", e)
+        logger.error("Erro de configuração: %s", e)
     except Exception as e:
-        logger.exception("Runtime error occurred: %s", e)
+        logger.exception("Ocorreu um erro durante a execução: %s", e)
