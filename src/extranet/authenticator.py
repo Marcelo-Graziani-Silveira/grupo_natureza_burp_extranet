@@ -108,7 +108,7 @@ class Authenticator:
             raise Exception("StateProperties not found")
         return state_match.group(1)
 
-    def _submit_credentials(self, login_url: str, username: str, password: str):
+    def _submit_credentials(self, login_url: str, username: str, password: str) -> None:
         """Envia credenciais de login"""
         logger.debug("Submitting credentials to: %s", login_url)
         response = self.session.post(

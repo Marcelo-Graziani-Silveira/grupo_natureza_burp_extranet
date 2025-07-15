@@ -33,9 +33,9 @@ def get_data_path() -> Path:
     return datapath
 
 
-def get_login_from_json(filename_in_credpath: str) -> Dict[str, str]:
+def get_login_from_json(credfile: str) -> Dict[str, str]:
     """Obtém as credenciais de login do Extranet"""
-    creds_file = get_credentials_path() / filename_in_credpath
+    creds_file = get_credentials_path() / credfile
     if not creds_file.exists():
         raise FileNotFoundError(
             f"Arquivo de credenciais não encontrado: {creds_file}\n"
@@ -45,7 +45,7 @@ def get_login_from_json(filename_in_credpath: str) -> Dict[str, str]:
         return json.load(f)
 
 
-def get_download_paths(subdirname: str, extradirs: List[str]) -> Dict[str, Path]:
+def setup_download_paths(subdirname: str, extradirs: List[str]) -> Dict[str, Path]:
     """Obtém os caminhos de download baseados no sistema operacional"""
     data_base = get_data_path() / subdirname
     dict_paths = {

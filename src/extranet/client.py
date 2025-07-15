@@ -15,11 +15,6 @@ logger = setup_logger(__name__)
 class ExtranetClient:
     """
     Cliente principal do Extranet que combina autenticação e API
-
-    Exemplo de uso:
-        client = ExtranetClient()
-        client.authenticate("usuario", "senha")
-        client.download_performance_indicators("./downloads/")
     """
 
     def __init__(self):
@@ -77,7 +72,7 @@ class ExtranetClient:
         logger.debug("Successfully retrieved download URL")
         return response.json()['data']
 
-    def download_file(self, url: str, filepath: Path):
+    def download_file(self, url: str, filepath: Path) -> None:
         """
         Faz download de um arquivo
 
@@ -95,17 +90,9 @@ class ExtranetClient:
                     f.write(chunk)
         logger.debug("File downloaded successfully to: %s", filepath)
 
-    def download_from_endpoint(self, endpoint: Endpoint, savepath: Path):
+    def download_from_endpoint(self, endpoint: Endpoint, savepath: Path) -> None:
         """
         Faz download dos indicadores de performance
-
-        Args:
-            save_directory: Diretório para salvar o arquivo
-            filename: Nome do arquivo
-            **params: Parâmetros customizados para a API
-
-        Returns:
-            str: Caminho completo do arquivo salvo
         """
         logger.info("Downloading %s data", endpoint.label)
         if not self._authenticator:
