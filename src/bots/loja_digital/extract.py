@@ -1,44 +1,66 @@
-import os
-from utils.path import get_path_json, get_login_extranet
-from extranet.auth import ResourceLocator, AuthOrchestrator, APIClient, FileHandler
+"""
+Exemplo real de uso do sistema Extranet refatorado
+Baseado no bot loja_digital/extract.py mas usando a nova arquitetura
+"""
+from extranet.client import ExtranetClient
+from extranet.endpoints import Endpoint
+from utils.path import get_login_from_json, get_download_paths
 
-# Main Workflow
 def main():
-    # Configuration
-    CONFIG = {
-        'base_url': 'https://login.extranet.grupoboticario.com.br/1e6392bd-5377-48f0-9a8e-467f5b381b18',
-        'redirect_url': 'https%3A%2F%2Fextranet.grupoboticario.com.br%2Fauth%2Fcallback',
-        'apigee': 'B2C_1A_JIT_SignUpOrSignin_FedCorp_APIGEE_PRD',
-        'client_id': "b3001e60-a8e0-4da8-82ba-c3a701405f08",
-        'resource_id': "a6cd4fe6-3d71-455a-b99d-f458a07cc0d1",
-        'headers': {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language': 'en-US',
-            'Accept-Encoding': 'gzip, deflate, br',
-        }
-    }
+    """Função principal que executa o download real"""
+    print("=== Sistema Extranet - Download Real ===")
+    
+    try:
+        # Obter credenciais
+        print("Obtendo credenciais...")
+        creds = get_login_from_json(filename_in_credpath='login_extranet.json')
+        print(f"Usuário: {creds['user']}")
+        
+        # Obter caminhos de download
+        print("Configurando caminhos...")
+        paths = get_download_paths(
+            subdirname='bot_loja_digital',
+            extradirs=['rawdata_hist', 'tratado_hist']
+        )
+        savepath = paths['rawdata']
+        
+        # 4. Criar cliente e autenticar
+        client = ExtranetClient()
+        client.authenticate(creds['user'], creds['password'])
+        
+        endpoint_loja_digital = Endpoint(
+            label = "loja_digital",
+            route = "performance-indicators",
+            params = {
+                "aggregation":"pdv",
+                "orderBy":"customerReferred",
+                "order":"DESC",
+                "numPage":"1",
+                "numRows":"7",
+                "years":"2025",
+                "pillars":"Todos",
+                "startCurrentDate":"2025-07-01",
+                "endCurrentDate":"2025-07-07",
+                "startPreviousDate":"2024-07-02",
+                "endPreviousDate":"2024-07-07",
+                "calendarType":"calendar",
+                "previousPeriodCycleType":"retail-year",
+                "previousPeriodCalendarType":"retail-year",
+                "hour":"00:00+-+23:00",
+                "separationType":"businessDays",
+                "download":"true"
+            }
+        )
 
-    # Get credentials
-    creds = get_login_extranet()
-    
-    # Authentication flow
-    locator = ResourceLocator(CONFIG)
-    orchestrator = AuthOrchestrator(locator)
-    token_data, session = orchestrator.authenticate(creds['user'], creds['password'])
-    
-    # File download flow
-    api_client = APIClient(session, token_data['access_token'])
-    download_url = api_client.fetch_download_url()
-    
-    # Save file
-    save_dir = FileHandler.ensure_directory(
-        get_path_json(os.path.join(os.path.dirname(__file__), 'path.json'))['rawdata']
-    )
-    save_path = FileHandler.get_save_path(save_dir)
-    api_client.download_file(download_url, save_path)
-    
-    print(f"Arquivo baixado com sucesso em: {save_path}")
+        client.download_from_endpoint(endpoint=endpoint_loja_digital, savepath=savepath)
+            
+    except FileNotFoundError as e:
+        print(f"Erro de configuração: {e}")
+        
+    except Exception as e:
+        print(f"Erro durante execução: {e}")
+        print(f"Tipo de erro: {type(e).__name__}")
+
 
 if __name__ == "__main__":
     main()
