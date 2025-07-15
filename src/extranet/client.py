@@ -75,8 +75,8 @@ class ExtranetClient:
         url = endpoint.get_url()
         headers = endpoint.get_headers(access_token)
 
-        logger.debug("Estamos tentando obter o AWS S3 Bucket a partir de: %s", url)
         response = self._session.get(url=url, headers=headers, params=endpoint.params)
+        logger.debug("Tentamos obter o AWS S3 Bucket a partir de: %s", response.request.url)
 
         if response.status_code != 200:
             logger.error(
