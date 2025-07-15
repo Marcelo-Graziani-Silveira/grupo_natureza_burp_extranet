@@ -5,9 +5,8 @@ import re
 import requests
 from urllib.parse import urlparse, parse_qs
 from typing import Dict, Any, Tuple
-
 from .config import ExtranetConfig
-from .utils import generate_pkce
+from utils.crypto import generate_pkce
 
 
 class URLBuilder:
@@ -54,41 +53,41 @@ class URLBuilder:
 
 class Authenticator:
     """Serviço de autenticação OAuth2"""
-    
+
     def __init__(self):
         self.config = ExtranetConfig.get_auth_config()
         self.url_builder = URLBuilder(self.config)
         self.session = requests.Session()
-    
+
     def authenticate(self, username: str, password: str) -> Tuple[Dict[str, Any], requests.Session]:
         """
         Realiza autenticação completa OAuth2
-        
+
         Args:
             username: Nome de usuário
             password: Senha
-            
+
         Returns:
             Tuple[Dict, Session]: Dados do token e sessão autenticada
         """
         # Passo 1: Obter token de estado
         auth_url = self.url_builder.get_auth_url()
         state_value = self._fetch_state_token(auth_url)
-        
+
         # Passo 2: Enviar credenciais
         login_url = self.url_builder.get_login_url(state_value)
         self._submit_credentials(login_url, username, password)
-        
+
         # Passo 3: Obter código de autorização
         csrf_token = self.session.cookies['x-ms-cpim-csrf']
         location_url = self.url_builder.get_location_url(state_value, csrf_token)
         auth_code = self._get_auth_code(location_url)
-        
+
         # Passo 4: Trocar por tokens
         token_data = self._exchange_for_token(auth_code)
-        
+
         return token_data, self.session
-    
+
     def _fetch_state_token(self, auth_url: str) -> str:
         """Obtém token de estado da página de autorização"""
         response = self.session.get(auth_url, headers=self.config['headers'])
@@ -96,7 +95,7 @@ class Authenticator:
         if not state_match:
             raise Exception("StateProperties não encontrado")
         return state_match.group(1)
-    
+
     def _submit_credentials(self, login_url: str, username: str, password: str):
         """Envia credenciais de login"""
         response = self.session.post(
@@ -117,13 +116,13 @@ class Authenticator:
         )
         if not (response.status_code == 200 and '"status":"200"' in response.text):
             raise Exception("Falha na autenticação")
-    
+
     def _get_auth_code(self, location_url: str) -> str:
         """Obtém código de autorização do redirecionamento"""
         response = self.session.get(location_url, allow_redirects=False)
         location = response.headers['Location']
         return parse_qs(urlparse(location).query)['code'][0]
-    
+
     def _exchange_for_token(self, auth_code: str) -> Dict[str, Any]:
         """Troca código de autorização por token de acesso"""
         response = self.session.post(
