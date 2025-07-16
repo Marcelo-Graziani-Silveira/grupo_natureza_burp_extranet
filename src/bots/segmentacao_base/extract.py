@@ -1,11 +1,8 @@
 """
 Extrator de dados da Extranet Venda Direta Segmentação Base
 
-Usage:
-  python extract.py [start_date end_date]
-
-Formato das datas: YYYY-MM-DD
-Se não fornecer argumentos, usa os últimos 7 dias
+Como usar:
+    python -m bots.segmentacao_base.extract [start_date end_date]
 """
 
 from extranet.endpoints import Endpoint
@@ -21,24 +18,22 @@ def main():
     # Obtém as datas a partir da linha de comando ou usa padrão
     dates = parse_date_args()
 
-    # Configuração do endpoint
-    # https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status?aggregation=all&years=2025&pillars=Todos&startCurrentCycle=202510&endCurrentCycle=202510&startPreviousCycle=202410&endPreviousCycle=202410&startCurrentDate=2025-06-30&endCurrentDate=2025-07-20&startPreviousDate=2024-07-01&endPreviousDate=2024-07-21&pdvs=20022&calendarType=cycle&previousPeriodCycleType=retail-year&previousPeriodCalendarType=retail-year&hour=00:00+-+14:00&separationType=businessDays&download=true
-    # Configuração do endpoint
     endpoint = Endpoint(
         label="segmentacao_base",
-        route="base-status",
+        route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status",
+        key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
         params={
             "aggregation": "all",
-            "years": "2025",
+            "years": dates["years"],
             "pillars": "Todos",
             "startCurrentCycle": "202510",
             "endCurrentCycle": "202510",
             "startPreviousCycle": "202410",
             "endPreviousCycle": "202410",
-            "startCurrentDate": "2025-06-30",
-            "endCurrentDate": "2025-07-20",
-            "startPreviousDate": "2024-07-01",
-            "endPreviousDate": "2024-07-21",
+            "startCurrentDate": dates["startCurrentDate"],
+            "endCurrentDate": dates["endCurrentDate"],
+            "startPreviousDate": dates["startPreviousDate"],
+            "endPreviousDate": dates["endPreviousDate"],
             "pdvs": "20022",
             "calendarType": "cycle",
             "previousPeriodCycleType": "retail-year",
@@ -52,7 +47,6 @@ def main():
     # Execução do download
     paths = setup_download_paths(
         subdirname='extranet_segmentacao_base',
-        extradirs=['rawdata_hist', 'tratado_hist']
     )
     download([endpoint], paths['rawdata'])
 

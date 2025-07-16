@@ -11,16 +11,17 @@ logger = setup_logger(__name__)
 class Endpoint:
     """Classe base para endpoints da API Extranet"""
 
-    def __init__(self, label: str, route: str, params: Dict[str, str]):
+    def __init__(self, label: str, route: str, key: str, params: Dict[str, str]):
         self.label = label
         self.route = route
+        self.key = key
         self.params = params
-        self.config = ExtranetConfig.get_api_config()
+        self.config = ExtranetConfig.get_endpoint_config()
         logger.debug("Inicializando endpoint %s...", self.label)
 
     def get_url(self) -> str:
         """Constrói e retorna a URL completa do endpoint"""
-        return f"{self.config['api_base_url']}/{self.route}"
+        return f"{self.route}"
 
     def get_headers(self, access_token: str) -> Dict[str, str]:
         """
@@ -34,5 +35,5 @@ class Endpoint:
         """
         headers = self.config['headers']
         headers["Authorization"] = f"Bearer {access_token}"
-        headers["X-Api-Key"] = self.config['api_key']
+        headers["X-Api-Key"] = self.key
         return headers

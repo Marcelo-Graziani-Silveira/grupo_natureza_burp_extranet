@@ -45,7 +45,7 @@ def get_login_from_json(credfile: str) -> Dict[str, str]:
         return json.load(f)
 
 
-def setup_download_paths(subdirname: str, extradirs: List[str]) -> Dict[str, Path]:
+def setup_download_paths(subdirname: str, extradirs: List[str] = []) -> Dict[str, Path]:
     """
     Configura e retorna os caminhos de download baseados no sistema operacional
 
@@ -56,17 +56,17 @@ def setup_download_paths(subdirname: str, extradirs: List[str]) -> Dict[str, Pat
     Returns:
         Dicionário com os caminhos criados
     """
-    data_base = get_data_path() / subdirname
-    dict_paths = {
-        "rawdata": data_base / "rawdata",
-        "tratado": data_base / "tratado",
-        "download": data_base / "download",
+    basedir_data = get_data_path() / subdirname
+    dir_paths = {
+        "rawdata": basedir_data / "rawdata",
+        "tratado": basedir_data / "tratado",
+        "download": basedir_data / "download",
     }
-    for dirname in extradirs:
-        dict_paths[dirname] = data_base / dirname
-    for dirpath in dict_paths.values():
-        os.makedirs(dirpath, exist_ok=True)
-    return dict_paths
+    for dir in extradirs:
+        dir_paths[dir] = basedir_data / dir
+    for path in dir_paths.values():
+        os.makedirs(path, exist_ok=True)
+    return dir_paths
 
 
 def generate_unique_filename(basename: str, extension: str = "csv") -> str:

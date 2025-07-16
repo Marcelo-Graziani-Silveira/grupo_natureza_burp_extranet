@@ -1,11 +1,8 @@
 """
 Extrator de dados da Extranet Loja Digital
 
-Usage:
-  python extract.py [start_date end_date]
-
-Formato das datas: YYYY-MM-DD
-Se não fornecer argumentos, usa os últimos 7 dias
+Como usar:
+    python -m bots.loja_digital.extract [start_date end_date]
 """
 
 from extranet.endpoints import Endpoint
@@ -24,7 +21,8 @@ def main():
     # Configuração do endpoint
     endpoint = Endpoint(
         label="loja_digital",
-        route="performance-indicators",
+        route="https://gi-lojadigital.prd.franqueado.grupoboticario.digital/performance-indicators",
+        key="sAO3i5LOxf8qQ4BfPcmf6COSTGSnUIR1k8dpskQ7",
         params={
             "aggregation": "pdv",
             "orderBy": "customerReferred",
