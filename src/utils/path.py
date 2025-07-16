@@ -69,14 +69,14 @@ def setup_download_paths(subdirname: str, extradirs: List[str] = []) -> Dict[str
     return dir_paths
 
 
-def generate_unique_filename(basename: str, extension: str = "csv") -> str:
+def generate_unique_filename(basename: str, extension: str = "xlsx") -> str:
     """
     Gera um nome de arquivo único contendo:
     - Nome base (ex: "relatorio_desempenho")
     - Timestamp atual (formato YYYY-MM-DD_HH-MM-SS)
     - ID aleatório de 6 caracteres (ex: "A3F9K2")
 
-    Exemplo de saída: "relatorio_desempenho_2025-07-15_14-30-45_A3F9K2.csv"
+    Exemplo de saída: "relatorio_desempenho_2025-07-15_14-30-45_A3F9K2.xlsx"
     """
     # Obtém o timestamp atual no formato especificado
     timestamp = time.strftime("%Y-%m-%d_%H-%M-%S")
