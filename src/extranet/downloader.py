@@ -2,15 +2,14 @@
 Rotina de download, que executa a autenticação da Extranet e baixa arquivos dos respectivos endpoints
 """
 from typing import List
-from pathlib import Path
 from extranet.client import ExtranetClient
 from extranet.endpoints import Endpoint
-from utils.path import get_login_from_json, get_credentials_path
+from utils.path import get_login_from_json, get_credentials_path, setup_download_paths
 from utils.logger import setup_logger
 logger = setup_logger(__name__)
 
 
-def download(endpoints: List[Endpoint], savepath: Path, credfile: str = 'login_extranet.json') -> None:
+def download(endpoints: List[Endpoint], credfile: str = 'login_extranet.json') -> None:
     """
     Executa o fluxo completo de download de dados do Extranet
 
@@ -24,7 +23,6 @@ def download(endpoints: List[Endpoint], savepath: Path, credfile: str = 'login_e
         Exception: Para outros erros durante a execução
     """
     logger.info("=== Iniciando Download do Extranet ===")
-    logger.debug("Usando diretório de saída: %s", savepath)
     try:
         logger.info("Obtendo credenciais de %s...", get_credentials_path() / credfile)
         creds = get_login_from_json(credfile=credfile)
@@ -35,8 +33,10 @@ def download(endpoints: List[Endpoint], savepath: Path, credfile: str = 'login_e
         client.authenticate(creds['user'], creds['password'])
 
         for endpoint in endpoints:
+            rawdata_path = setup_download_paths(subdirname=endpoint.label)['rawdata']
             logger.info("Processando endpoint %s...", endpoint.label)
-            client.download_from_endpoint(endpoint=endpoint, savepath=savepath)
+            logger.debug("Usando diretório de download: %s", rawdata_path)
+            client.download_from_endpoint(endpoint=endpoint, savepath=rawdata_path)
 
     except FileNotFoundError as e:
         logger.error("Erro de configuração: %s", e)

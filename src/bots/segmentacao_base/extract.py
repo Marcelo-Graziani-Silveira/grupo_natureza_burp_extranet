@@ -6,7 +6,6 @@ Como usar:
 """
 
 from extranet.endpoints import Endpoint
-from utils.path import setup_download_paths
 from extranet.downloader import download
 from utils.args import parse_date_args
 from utils.logger import setup_logger
@@ -20,7 +19,7 @@ def main():
 
     endpoints = [
         Endpoint(
-        label="segmentacao_base",
+        label="extranet_segmentacao_base",
         route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status",
         key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
         params={
@@ -44,7 +43,7 @@ def main():
             "download": "true"
         }),
         Endpoint(
-        label="monitoramento_base",
+        label="extranet_monitoramento_base",
         route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-monitoring-by-pdv",
         key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
         params={
@@ -73,10 +72,7 @@ def main():
     ]
 
     # Execução do download
-    paths = setup_download_paths(
-        subdirname='extranet_segmentacao_base',
-    )
-    download(endpoints, paths['rawdata'])
+    download(endpoints)
 
 
 if __name__ == "__main__":
