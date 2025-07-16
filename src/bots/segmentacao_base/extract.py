@@ -18,7 +18,8 @@ def main():
     # Obtém as datas a partir da linha de comando ou usa padrão
     dates = parse_date_args()
 
-    endpoint = Endpoint(
+    endpoints = [
+        Endpoint(
         label="segmentacao_base",
         route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status",
         key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
@@ -41,14 +42,41 @@ def main():
             "hour": "00:00+-+14:00",
             "separationType": "businessDays",
             "download": "true"
-        }
-    )
+        }),
+        Endpoint(
+        label="monitoramento_base",
+        route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-monitoring-by-pdv",
+        key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
+        params={
+            "orderBy": "pdv",
+            "order": "DESC",
+            "aggregation": "pdv",
+            "numRows": "7",
+            "numPage": "1",
+            "years": dates["years"],
+            "pillars": "Todos",
+            "startCurrentCycle": "202509",
+            "endCurrentCycle": "202509",
+            "startPreviousCycle": "202409",
+            "endPreviousCycle": "202409",
+            "startCurrentDate": dates["startCurrentDate"],
+            "endCurrentDate": dates["endCurrentDate"],
+            "startPreviousDate": dates["startPreviousDate"],
+            "endPreviousDate": dates["endPreviousDate"],
+            "calendarType": "cycle",
+            "previousPeriodCycleType": "retail-year",
+            "previousPeriodCalendarType": "retail-year",
+            "hour": "00:00+-+23:00",
+            "separationType": "businessDays",
+            "download": "true"
+        }),
+    ]
 
     # Execução do download
     paths = setup_download_paths(
         subdirname='extranet_segmentacao_base',
     )
-    download([endpoint], paths['rawdata'])
+    download(endpoints, paths['rawdata'])
 
 
 if __name__ == "__main__":
