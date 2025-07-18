@@ -3,7 +3,7 @@ Exemplos de endpoints personalizados para o sistema Extranet
 
 Este arquivo demonstra como criar novos endpoints seguindo o padrão estabelecido.
 """
-from typing import Dict
+from typing import Dict, Any
 from extranet.config import ExtranetConfig
 from utils.logger import setup_logger
 logger = setup_logger(__name__)
@@ -11,7 +11,7 @@ logger = setup_logger(__name__)
 class Endpoint:
     """Classe base para endpoints da API Extranet"""
 
-    def __init__(self, label: str, route: str, key: str, params: Dict[str, str]):
+    def __init__(self, label: str, route: str, key: str, params: Dict[str, Any]):
         self.label = label
         self.route = route
         self.key = key
