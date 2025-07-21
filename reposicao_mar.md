@@ -179,3 +179,43 @@ Access-Control-Expose-Headers: X-Application-Error, X-Correlation-Id, X-Username
 ```
 
 O `fileUrl` é o arquivo para baixar.
+
+
+
+# Curl gerar relatório MAR Estoque
+
+```
+REQUEST
+
+curl 'https://mar-api-gateway-front.demanda-abastecimento.grupoboticario.digital/orders-bff/api/export/STOCK' \
+  -H 'accept: */*' \
+  -H 'accept-language: pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7' \
+  -H 'authorization: Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6InV6YkJManZabTJxVDRsSERBZXdBX3Ewd2ZscTQtVGJnZmhVUzBBUE5HVzQiLCJ0eXAiOiJKV1QifQ.eyJhdWQiOiJhNmNkNGZlNi0zZDcxLTQ1NWEtYjk5ZC1mNDU4YTA3Y2MwZDEiLCJpc3MiOiJodHRwczovL2xvZ2luLmV4dHJhbmV0LmdydXBvYm90aWNhcmlvLmNvbS5ici8xZTYzOTJiZC01Mzc3LTQ4ZjAtOWE4ZS00NjdmNWIzODFiMTgvdjIuMC8iLCJleHAiOjE3NTMxMTM2ODcsIm5iZiI6MTc1MzExMDA4Nywic3ViIjoiMTc2Y2EzM2EtMzcxZC00NTc4LTlmMmUtOWQxZDM3YTJkODY3IiwiZW1haWwiOiJsdWNhcy5uZXJpc0BlLWJvdGljYXJpby5jb20uYnIiLCJuYW1lIjoiTHVjYXMgR2FicmllbCBEYSBTaWx2YSBOZXJpcyIsImdpdmVuX25hbWUiOiJMdWNhcyIsImZhbWlseV9uYW1lIjoiTmVyaXMiLCJleHRlbnNpb25fQ1BGIjoiMDQyMjgwNTUxMzMiLCJzdG9yZXMiOlsiMTM3NjUiXSwicm9sZXMiOlsiQ1JFRF9BRE0iLCJHQ19GUlFfQU5MIiwiR0NfTEVJVFVSQSIsIkxJVkVTX0ZEViIsIk1BUl9GUkFOUVVFQURPX0FETUlOIiwiUEJfQURNX1BBR0FET1IiLCJQR0lfR0VTVEFPX0NBTkFMX0xPSkEiLCJQR0lfR0VTVEFPX0NBTkFMX1ZEIiwiUEdJX1JFU1VMVEFET19QRFYiLCJQR0lfUkVTVUxUQURPX1BFU1NPQUwiLCJWRElfU1VGIl0sImNwIjoiMTAxNDUiLCJyZWdpc3RyYXRpb24iOiI4ODE0ODQ3MyIsImxpbnhvbXMiOiJjb2xhYm9yYWRvciIsImVtYWlsX3ZlcmlmaWVkIjoidHJ1ZSIsInNjcCI6ImV4dHJhbmV0LmFwaSIsImF6cCI6ImIzMDAxZTYwLWE4ZTAtNGRhOC04MmJhLWMzYTcwMTQwNWYwOCIsInZlciI6IjEuMCIsImlhdCI6MTc1MzExMDA4N30.LnUlMU2l3L0G2Zqawi3BGKWXmPYeQ2YSbW3GFW5QzENcP9vCjzemhINwziv6uajsZVb2kTa4t3GDvApmaTjkaVgGLtwHoJsX3TllabCc3xhOuOcSQmMX3iPHeueTRQM2ay73nZAUGVndIi5N2W0AvfT7dPgXx7SMCyR5dk7VGT2qb--peVkvryHhUj_hs9o8vuzNH7NLxUA7eL2LM54mB_HqtPCXjufNOwXyQWcICRuPIPif4wxa6FyRjqh6AXQXvGtDXbQJZX8pTe2Qg-nZEsYYtY715h5V6zPvahUfwdsQj-CwBIq7oLZOfDvrYnnCS_N37ua5eN3xZV4iTnk_XQ' \
+  -H 'content-type: application/json' \
+  -H 'origin: https://extranet.grupoboticario.com.br' \
+  -H 'priority: u=1, i' \
+  -H 'referer: https://extranet.grupoboticario.com.br/' \
+  -H 'sec-ch-ua: "Not)A;Brand";v="8", "Chromium";v="138", "Google Chrome";v="138"' \
+  -H 'sec-ch-ua-mobile: ?0' \
+  -H 'sec-ch-ua-platform: "Windows"' \
+  -H 'sec-fetch-dest: empty' \
+  -H 'sec-fetch-mode: cors' \
+  -H 'sec-fetch-site: cross-site' \
+  -H 'user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36' \
+  -H 'x-authorization: Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6InV6YkJManZabTJxVDRsSERBZXdBX3Ewd2ZscTQtVGJnZmhVUzBBUE5HVzQiLCJ0eXAiOiJKV1QifQ.eyJhdWQiOiJhNmNkNGZlNi0zZDcxLTQ1NWEtYjk5ZC1mNDU4YTA3Y2MwZDEiLCJpc3MiOiJodHRwczovL2xvZ2luLmV4dHJhbmV0LmdydXBvYm90aWNhcmlvLmNvbS5ici8xZTYzOTJiZC01Mzc3LTQ4ZjAtOWE4ZS00NjdmNWIzODFiMTgvdjIuMC8iLCJleHAiOjE3NTMxMTM2ODcsIm5iZiI6MTc1MzExMDA4Nywic3ViIjoiMTc2Y2EzM2EtMzcxZC00NTc4LTlmMmUtOWQxZDM3YTJkODY3IiwiZW1haWwiOiJsdWNhcy5uZXJpc0BlLWJvdGljYXJpby5jb20uYnIiLCJuYW1lIjoiTHVjYXMgR2FicmllbCBEYSBTaWx2YSBOZXJpcyIsImdpdmVuX25hbWUiOiJMdWNhcyIsImZhbWlseV9uYW1lIjoiTmVyaXMiLCJleHRlbnNpb25fQ1BGIjoiMDQyMjgwNTUxMzMiLCJzdG9yZXMiOlsiMTM3NjUiXSwicm9sZXMiOlsiQ1JFRF9BRE0iLCJHQ19GUlFfQU5MIiwiR0NfTEVJVFVSQSIsIkxJVkVTX0ZEViIsIk1BUl9GUkFOUVVFQURPX0FETUlOIiwiUEJfQURNX1BBR0FET1IiLCJQR0lfR0VTVEFPX0NBTkFMX0xPSkEiLCJQR0lfR0VTVEFPX0NBTkFMX1ZEIiwiUEdJX1JFU1VMVEFET19QRFYiLCJQR0lfUkVTVUxUQURPX1BFU1NPQUwiLCJWRElfU1VGIl0sImNwIjoiMTAxNDUiLCJyZWdpc3RyYXRpb24iOiI4ODE0ODQ3MyIsImxpbnhvbXMiOiJjb2xhYm9yYWRvciIsImVtYWlsX3ZlcmlmaWVkIjoidHJ1ZSIsInNjcCI6ImV4dHJhbmV0LmFwaSIsImF6cCI6ImIzMDAxZTYwLWE4ZTAtNGRhOC04MmJhLWMzYTcwMTQwNWYwOCIsInZlciI6IjEuMCIsImlhdCI6MTc1MzExMDA4N30.LnUlMU2l3L0G2Zqawi3BGKWXmPYeQ2YSbW3GFW5QzENcP9vCjzemhINwziv6uajsZVb2kTa4t3GDvApmaTjkaVgGLtwHoJsX3TllabCc3xhOuOcSQmMX3iPHeueTRQM2ay73nZAUGVndIi5N2W0AvfT7dPgXx7SMCyR5dk7VGT2qb--peVkvryHhUj_hs9o8vuzNH7NLxUA7eL2LM54mB_HqtPCXjufNOwXyQWcICRuPIPif4wxa6FyRjqh6AXQXvGtDXbQJZX8pTe2Qg-nZEsYYtY715h5V6zPvahUfwdsQj-CwBIq7oLZOfDvrYnnCS_N37ua5eN3xZV4iTnk_XQ' \
+  -H 'x-correlation-id: c52704ea-3cf8-4134-8ab2-cbb754c92e34' \
+  -H 'x-user-id: 192746' \
+  -H 'x-username: lucas.neris' \
+  --data-raw '{"storeCodes":["13401"],"cpId":10145,"fileType":"XLSX","userId":"192746","metadata":{"storeCodes":["13401"],"userName":"LUCAS GABRIEL DA SILVA NERIS","fileFormattedName":"Consulta de estoque 21-07-2025 13401.XLSX","create_at":"2025-07-21T15:10:08.178Z","exportType":"STOCK"},"validateOnRequest":true}'
+```
+
+```
+RESPONSE
+
+{"id":"687e584eeae5907f1741eb99","status":"CREATED"}
+```
+
+
+
+
+
