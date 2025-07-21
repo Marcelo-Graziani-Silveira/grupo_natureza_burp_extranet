@@ -16,7 +16,7 @@ def extract():
     store_codes_vd = [22242,23092,22628,22015,22014,13765,21825,18870,20022,21302,21344]
     
     # Diretório para salvar os relatórios
-    output_dir = setup_download_paths(subdirname='mar_estoque')['rawdata']
+    output_dir = setup_download_paths(subdirname='mar_estoque', extradirs=['rawdata_lojas', 'rawdata_vd'])['rawdata']
     
     try:
         # 1. Inicializar cliente
