@@ -6,8 +6,11 @@ from typing import List
 from .authenticator import Authenticator
 from .mar_reports import MARReportManager
 from utils.logger import setup_logger
+from utils.path import get_login_from_json
 
 logger = setup_logger(__name__)
+
+creds = get_login_from_json(credfile='login_extranet.json')
 
 class MARClient:
     """
@@ -24,7 +27,7 @@ class MARClient:
         self._mar_manager = None
         logger.debug("MARClient inicializado")
     
-    def authenticate(self, username: str, password: str) -> dict:
+    def authenticate(self, username: str = creds['user'], password: str = creds['password']) -> dict:
         """
         Realiza a autenticação no sistema Extranet
         

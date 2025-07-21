@@ -12,12 +12,8 @@ def main():
     """
     Exemplo completo de uso dos relatórios MAR
     """
-    # Configurações
-    username = os.getenv("EXTRANET_USERNAME", "lucas.neris")
-    password = os.getenv("EXTRANET_PASSWORD", "Shiro1512#")
-    
     # Lista de lojas para teste
-    store_codes = [5668]  # Uma loja para teste
+    store_codes = [13045]  # Uma loja para teste
     
     # Diretório para salvar os relatórios
     output_dir = Path("downloads/mar_reports")

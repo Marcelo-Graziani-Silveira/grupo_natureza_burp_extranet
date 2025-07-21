@@ -136,12 +136,18 @@ class MARReportManager:
             raise Exception(f"Falha ao criar relatório {report_type}: {response.status_code}")
         
         data = response.json()
-        request_id = data.get('requestId')
+        logger.debug(f"Resposta completa para {report_type}: {data}")
+        
+        # STOCK retorna "id", SEM retorna "requestId"
+        if report_type == "STOCK":
+            request_id = data.get('id')
+        else:
+            request_id = data.get('requestId')
         
         if not request_id:
-            raise Exception("RequestId não encontrado na resposta")
+            raise Exception(f"ID não encontrado na resposta para {report_type}")
         
-        logger.info(f"Relatório {report_type} criado com sucesso. RequestId: {request_id}")
+        logger.info(f"Relatório {report_type} criado com sucesso. ID: {request_id}")
         return request_id
 
     def _build_sem_payload(self, store_codes: List[int], cp_id: str, file_type: str) -> Dict[str, Any]:
@@ -245,7 +251,7 @@ class MARReportManager:
         return {}
 
     def wait_for_report_completion(self, request_id: str, report_type: str = "SEM", 
-                                 max_wait_time: int = 300, check_interval: int = 10) -> Dict[str, Any]:
+                                 max_wait_time: int = 2700, check_interval: int = 30) -> Dict[str, Any]:
         """
         Aguarda até que o relatório esteja pronto para download
         
@@ -316,7 +322,7 @@ class MARReportManager:
             url = f"{base_url}/api/orderdraft/export/{request_id}/download"
             headers = self.headers
         elif report_type == "STOCK":
-            url = f"{base_url}/api/export/STOCK/{request_id}/download"
+            url = f"{base_url}/api/export/{request_id}/download"
             headers = self.stock_headers
         
         params = {'redirect': 'false'}
