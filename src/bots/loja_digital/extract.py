@@ -39,7 +39,6 @@ def main():
             "previousPeriodCalendarType": "retail-year",
             "hour": "00:00+-+23:00",
             "separationType": "businessDays",
-            "download": "true"
         }
     )
 
