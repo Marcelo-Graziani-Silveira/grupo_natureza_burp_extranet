@@ -40,7 +40,7 @@ def transform():
             print(f"Erro ao descompactar '{zip_path}': {e}")
 
     # Juntar todos os arquivos CSV em um único e adicionar colunas 'marca' e 'segmento'
-    def process_csv_files(base_dirs, output_file):
+    def process_csv_files(base_dirs, output_file, output_file_completo):
         """
         Percorre as pastas, lê os arquivos CSV e os junta em um único DataFrame.
         Adiciona as colunas 'marca' (nome do arquivo) e 'segmento' (nome da pasta).
@@ -77,6 +77,7 @@ def transform():
         # Concatenar todos os DataFrames em um único
         if all_data:
             final_df = pd.concat(all_data, ignore_index=True)
+            final_df_completo = final_df.copy()
             final_df = final_df[['SKU', 'SKU_PARA', 'DESCRICAO', 'CATEGORIA', 'CLASSE', 'FASES PRODUTO', 'LANCAMENTO', 'DESATIVACAO', 'MARCA', 'SEGMENTO']]
             final_df = final_df.drop_duplicates(subset=["SKU"])
             final_df['SKU_PARA'] = final_df['SKU_PARA'].str.replace('-', '')  # Remover espaços em branco
@@ -84,13 +85,15 @@ def transform():
             final_df = normalize_dataframe(final_df)
             final_df['dt_carga'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             final_df.to_csv(output_file, sep=';', index=False, encoding='utf-8')
+            final_df_completo.to_csv(output_file_completo, sep=';', index=False, encoding='utf-8')
             print(f"Arquivo consolidado salvo em: {output_file}")
+            print(f"Arquivo consolidado completo salvo em: {output_file_completo}")
         else:
             print("Nenhum arquivo CSV válido encontrado.")
             return None
 
     # Caminho de download
-    path = setup_download_paths(subdirname='mar_estoque', extradirs=['tratado_loja', 'tratado_vd'])
+    path = setup_download_paths(subdirname='mar_estoque', extradirs=['tratado_loja', 'tratado_vd', 'tratado_completo'])
 
     # Arquivos para tratar
     Arquivos_zip= list_file(path['rawdata'])
@@ -112,9 +115,10 @@ def transform():
 
     # Caminho para salvar o CSV final
     output_csv = os.path.join(path['tratado'], "estoque_consolidado.csv")
+    output_csv_completo = os.path.join(path['tratado_completo'], "estoque_completo.csv")
 
     # Executar o processamento
-    process_csv_files(pastas_csv, output_csv)
+    process_csv_files(pastas_csv, output_csv, output_csv_completo)
 
 # Monitoramento
 if __name__ == "__main__":
