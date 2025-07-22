@@ -60,7 +60,7 @@ class MARClient:
             logger.exception(f"Falha na autenticação: {e}")
             raise
 
-    def generate_report(self, store_codes: List[int], save_path: Path, report_type: str = "SEM", 
+    def generate_report(self, store_codes: List[int], save_path: Path, report_type: str = "REPOSICAO", 
                        cp_id: str = "10145", file_type: str = "XLSX") -> Path:
         """
         Gera e baixa um relatório MAR
@@ -68,7 +68,7 @@ class MARClient:
         Args:
             store_codes: Lista de códigos das lojas
             save_path: Caminho onde salvar o arquivo
-            report_type: Tipo do relatório ("SEM" ou "STOCK")
+            report_type: Tipo do relatório ("REPOSICAO" ou "STOCK")
             cp_id: ID do CP (padrão: 10145)
             file_type: Tipo do arquivo ("XLSX" ou "CSV")
             user_name: Nome do usuário para metadados
@@ -84,14 +84,14 @@ class MARClient:
 
         return self._mar_manager.generate_report(store_codes, save_path, report_type, cp_id, file_type)
 
-    def create_report_only(self, store_codes: List[int], report_type: str = "SEM", 
+    def create_report_only(self, store_codes: List[int], report_type: str = "REPOSICAO", 
                           cp_id: str = "10145", file_type: str = "XLSX") -> str:
         """
         Apenas cria um relatório sem aguardar conclusão
 
         Args:
             store_codes: Lista de códigos das lojas
-            report_type: Tipo do relatório ("SEM" ou "STOCK")
+            report_type: Tipo do relatório ("REPOSICAO" ou "STOCK")
             cp_id: ID do CP (padrão: 10145)
             file_type: Tipo do arquivo ("XLSX" ou "CSV")
             user_name: Nome do usuário para metadados
@@ -107,13 +107,13 @@ class MARClient:
 
         return self._mar_manager.create_report(store_codes, report_type, cp_id, file_type)
 
-    def check_report_status(self, request_id: str, report_type: str = "SEM") -> dict:
+    def check_report_status(self, request_id: str, report_type: str = "REPOSICAO") -> dict:
         """
         Verifica o status de um relatório específico
 
         Args:
             request_id: ID da requisição do relatório
-            report_type: Tipo do relatório ("SEM" ou "STOCK")
+            report_type: Tipo do relatório ("REPOSICAO" ou "STOCK")
 
         Returns:
             dict: Dados do relatório
@@ -126,14 +126,14 @@ class MARClient:
 
         return self._mar_manager.check_report_status(request_id, report_type)
 
-    def download_existing_report(self, request_id: str, save_path: Path, report_type: str = "SEM") -> Path:
+    def download_existing_report(self, request_id: str, save_path: Path, report_type: str = "REPOSICAO") -> Path:
         """
         Baixa um relatório já existente pelo request_id
 
         Args:
             request_id: ID da requisição do relatório
             save_path: Caminho onde salvar o arquivo
-            report_type: Tipo do relatório ("SEM" ou "STOCK")
+            report_type: Tipo do relatório ("REPOSICAO" ou "STOCK")
 
         Returns:
             Path: Caminho do arquivo salvo

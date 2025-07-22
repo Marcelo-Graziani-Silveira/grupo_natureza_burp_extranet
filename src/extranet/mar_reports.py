@@ -32,7 +32,7 @@ class MARReportManager:
 
         # URLs base para diferentes tipos de relatórios
         self.base_urls = {
-            "SEM": "https://mar-orders-bff-api.demanda-abastecimento.grupoboticario.digital",
+            "REPOSICAO": "https://mar-orders-bff-api.demanda-abastecimento.grupoboticario.digital",
             "STOCK": "https://mar-api-gateway-front.demanda-abastecimento.grupoboticario.digital/orders-bff"
         }
 
@@ -80,14 +80,14 @@ class MARReportManager:
             'Te': 'trailers'
         }
 
-    def create_report(self, store_codes: List[int], report_type: str = "SEM", cp_id: str = "10145", 
+    def create_report(self, store_codes: List[int], report_type: str = "REPOSICAO", cp_id: str = "10145", 
                      file_type: str = "XLSX") -> str:
         """
         Cria um novo relatório MAR
 
         Args:
             store_codes: Lista de códigos das lojas
-            report_type: Tipo do relatório ("SEM" ou "STOCK")
+            report_type: Tipo do relatório ("REPOSICAO" ou "STOCK")
             cp_id: ID do CP (padrão: 10145)
             file_type: Tipo do arquivo ("XLSX" ou "CSV")
             user_name: Nome do usuário para metadados
@@ -109,12 +109,12 @@ class MARReportManager:
             raise Exception("CP ID não pode estar vazio")
 
         if report_type not in self.base_urls:
-            raise Exception(f"Tipo de relatório inválido: {report_type}. Use 'SEM' ou 'STOCK'")
+            raise Exception(f"Tipo de relatório inválido: {report_type}. Use 'REPOSICAO' ou 'STOCK'")
 
         base_url = self.base_urls[report_type]
 
         # Construir payload e headers baseado no tipo de relatório
-        if report_type == "SEM":
+        if report_type == "REPOSICAO":
             payload = self._build_sem_payload(store_codes, cp_id, file_type)
             url = f"{base_url}/api/orderdraft/export/SEM"
             headers = self.headers.copy()
@@ -139,7 +139,7 @@ class MARReportManager:
         data = response.json()
         logger.debug(f"Resposta completa para {report_type}: {data}")
 
-        # STOCK retorna "id", SEM retorna "requestId"
+        # STOCK retorna "id", REPOSICAO retorna "requestId"
         if report_type == "STOCK":
             request_id = data.get('id')
         else:
@@ -152,7 +152,7 @@ class MARReportManager:
         return request_id
 
     def _build_sem_payload(self, store_codes: List[int], cp_id: str, file_type: str) -> Dict[str, Any]:
-        """Constrói payload para relatório SEM"""
+        """Constrói payload para relatório REPOSICAO"""
         return {
             "storeCodes": store_codes,
             "cpId": int(cp_id),
@@ -197,13 +197,13 @@ class MARReportManager:
             "validateOnRequest": True
         }
 
-    def check_report_status(self, request_id: str, report_type: str = "SEM") -> Dict[str, Any]:
+    def check_report_status(self, request_id: str, report_type: str = "REPOSICAO") -> Dict[str, Any]:
         """
         Verifica o status de um relatório específico
 
         Args:
             request_id: ID da requisição do relatório
-            report_type: Tipo do relatório ("SEM" ou "STOCK")
+            report_type: Tipo do relatório ("REPOSICAO" ou "STOCK")
 
         Returns:
             Dict: Dados do relatório incluindo status e informações de download
@@ -218,7 +218,7 @@ class MARReportManager:
 
         base_url = self.base_urls[report_type]
 
-        if report_type == "SEM":
+        if report_type == "REPOSICAO":
             url = f"{base_url}/api/orderdraft/export/SEM/sidebar"
             params = {
                 'userId': self.user.id,
@@ -247,18 +247,18 @@ class MARReportManager:
             if item.get('requestId') == request_id:
                 logger.info(f"Status do relatório {report_type} {request_id}: {item.get('status')}")
                 return item
-
+        
         logger.warning(f"Relatório {report_type} {request_id} não encontrado na lista")
         return {}
 
-    def wait_for_report_completion(self, request_id: str, report_type: str = "SEM", 
+    def wait_for_report_completion(self, request_id: str, report_type: str = "REPOSICAO", 
                                  max_wait_time: int = 2700, check_interval: int = 30) -> Dict[str, Any]:
         """
         Aguarda até que o relatório esteja pronto para download
 
         Args:
             request_id: ID da requisição do relatório
-            report_type: Tipo do relatório ("SEM" ou "STOCK")
+            report_type: Tipo do relatório ("REPOSICAO" ou "STOCK")
             max_wait_time: Tempo máximo de espera em segundos (padrão: 5 minutos)
             check_interval: Intervalo entre verificações em segundos (padrão: 10s)
 
@@ -269,7 +269,7 @@ class MARReportManager:
             Exception: Se o tempo limite for excedido ou ocorrer erro
         """
         logger.info(f"Aguardando conclusão do relatório {report_type} {request_id}")
-
+        time.sleep(2)
         start_time = time.time()
 
         while time.time() - start_time < max_wait_time:
@@ -298,13 +298,13 @@ class MARReportManager:
 
         raise Exception(f"Tempo limite excedido aguardando relatório {report_type} {request_id}")
 
-    def get_download_url(self, request_id: str, report_type: str = "SEM") -> str:
+    def get_download_url(self, request_id: str, report_type: str = "REPOSICAO") -> str:
         """
         Obtém a URL de download para um relatório concluído
 
         Args:
             request_id: ID da requisição do relatório
-            report_type: Tipo do relatório ("SEM" ou "STOCK")
+            report_type: Tipo do relatório ("REPOSICAO" ou "STOCK")
 
         Returns:
             str: URL de download do arquivo
@@ -321,7 +321,7 @@ class MARReportManager:
 
         url = ""
         headers = {}
-        if report_type == "SEM":
+        if report_type == "REPOSICAO":
             url = f"{base_url}/api/orderdraft/export/{request_id}/download"
             headers = self.headers
         elif report_type == "STOCK":
@@ -380,7 +380,7 @@ class MARReportManager:
 
         return save_path
 
-    def generate_report(self, store_codes: List[int], save_path: Path, report_type: str = "SEM", 
+    def generate_report(self, store_codes: List[int], save_path: Path, report_type: str = "REPOSICAO", 
                        cp_id: str = "10145", file_type: str = "XLSX") -> Path:
         """
         Fluxo completo para gerar e baixar um relatório MAR
@@ -388,7 +388,7 @@ class MARReportManager:
         Args:
             store_codes: Lista de códigos das lojas
             save_path: Caminho onde salvar o arquivo
-            report_type: Tipo do relatório ("SEM" ou "STOCK")
+            report_type: Tipo do relatório ("REPOSICAO" ou "STOCK")
             cp_id: ID do CP (padrão: 10145)
             file_type: Tipo do arquivo ("XLSX" ou "CSV")
             user_name: Nome do usuário para metadados
