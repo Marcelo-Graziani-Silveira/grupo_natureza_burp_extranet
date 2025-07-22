@@ -16,11 +16,8 @@ logger = setup_logger(__name__)
 
 
 class DateParams(TypedDict):
-    years: str
     startCurrentDate: str
     endCurrentDate: str
-    startPreviousDate: str
-    endPreviousDate: str
 
 
 def log_usage_and_exit() -> NoReturn:
@@ -29,7 +26,7 @@ def log_usage_and_exit() -> NoReturn:
     sys.exit(1)
 
 
-def parse_date_args(days_back: int = 7) -> DateParams:
+def parse_dates_start_end(days_back: int = 7) -> DateParams:
     """
     Parseia argumentos de data da linha de comando com fallback para valores padrão.
 
@@ -60,15 +57,15 @@ def parse_date_args(days_back: int = 7) -> DateParams:
         # Converte datas para formato ISO (YYYY-MM-DD)
         start_current = start_dt.strftime('%Y-%m-%d')
         end_current = end_dt.strftime('%Y-%m-%d')
-        start_previous = (start_dt - timedelta(days=365)).strftime('%Y-%m-%d')
-        end_previous = (end_dt - timedelta(days=365)).strftime('%Y-%m-%d')
+        #start_previous = (start_dt - timedelta(days=365)).strftime('%Y-%m-%d')
+        #end_previous = (end_dt - timedelta(days=365)).strftime('%Y-%m-%d')
 
         return {
-            "years": str(datetime.now().year),
+            #"years": str(datetime.now().year),
             "startCurrentDate": start_current,
             "endCurrentDate": end_current,
-            "startPreviousDate": start_previous,
-            "endPreviousDate": end_previous,
+            #"startPreviousDate": start_previous,
+            #"endPreviousDate": end_previous,
         }
 
     except ValueError as e:
