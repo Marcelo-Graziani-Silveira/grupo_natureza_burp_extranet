@@ -6,6 +6,7 @@ import requests
 from typing import Dict, Any, List
 from pathlib import Path
 from utils.logger import setup_logger
+from extranet.mar_user import MARUser
 
 logger = setup_logger(__name__)
 
@@ -16,19 +17,18 @@ class MARReportManager:
     Gerencia o fluxo completo: criação do relatório, verificação de status e download
     """
 
-    def __init__(self, session: requests.Session, access_token: str, user_id: str = "192746"):
+    def __init__(self, session: requests.Session, access_token: str, user: MARUser):
         """
         Inicializa o gerenciador de relatórios MAR
 
         Args:
             session: Sessão HTTP autenticada
             access_token: Token JWT de acesso
-            user_id: ID do usuário (padrão: 192746 para lucas.neris)
+            user: Objeto MARUser com os dados do usuário
         """
         self.session = session
         self.access_token = access_token
-        self.user_id = user_id
-        self.correlation_id = "4be393c9-5639-4869-8c0c-19b16ce976d5"
+        self.user = user
 
         # URLs base para diferentes tipos de relatórios
         self.base_urls = {
@@ -45,9 +45,9 @@ class MARReportManager:
             'Referer': 'https://extranet.grupoboticario.com.br/',
             'Authorization': 'Basic b2NVc2VySW50ZXJuYWw6Nk5RV0BOU2M1anpEUy1oeg==',
             'X-Authorization': f'Bearer {access_token}',
-            'X-Correlation-Id': self.correlation_id,
-            'X-User-Id': self.user_id,
-            'X-Username': 'lucas.neris',
+            'X-Correlation-Id': self.user.correlation_id['reposicao'],
+            'X-User-Id': self.user.id,
+            'X-Username': self.user.name,
             'Origin': 'https://extranet.grupoboticario.com.br',
             'Sec-Fetch-Dest': 'empty',
             'Sec-Fetch-Mode': 'cors',
@@ -67,9 +67,9 @@ class MARReportManager:
             'Referer': 'https://extranet.grupoboticario.com.br/',
             'Authorization': f'Bearer {access_token}',  # Apenas Bearer, sem Basic
             'X-Authorization': f'Bearer {access_token}',
-            'X-Correlation-Id': '6334a290-b320-4347-89f2-9a0a1bf1dc7b',  # Correlation ID específico do STOCK
-            'X-User-Id': self.user_id,
-            'X-Username': 'lucas.neris',
+            'X-Correlation-Id': self.user.correlation_id['stock'],
+            'X-User-Id': self.user.id,
+            'X-Username': self.user.name,
             'Origin': 'https://extranet.grupoboticario.com.br',
             'Sec-Fetch-Dest': 'empty',
             'Sec-Fetch-Mode': 'cors',
@@ -81,7 +81,7 @@ class MARReportManager:
         }
 
     def create_report(self, store_codes: List[int], report_type: str = "SEM", cp_id: str = "10145", 
-                     file_type: str = "XLSX", user_name: str = "LUCAS GABRIEL DA SILVA NERIS") -> str:
+                     file_type: str = "XLSX") -> str:
         """
         Cria um novo relatório MAR
 
@@ -99,6 +99,7 @@ class MARReportManager:
             Exception: Se a criação do relatório falhar
         """
         logger.info(f"Criando relatório {report_type} para {len(store_codes)} lojas")
+
 
         # Validação dos dados de entrada
         if not store_codes:
@@ -118,7 +119,7 @@ class MARReportManager:
             url = f"{base_url}/api/orderdraft/export/SEM"
             headers = self.headers.copy()
         elif report_type == "STOCK":
-            payload = self._build_stock_payload(store_codes, cp_id, file_type, user_name)
+            payload = self._build_stock_payload(store_codes, cp_id, file_type, self.user.display_name)
             url = f"{base_url}/api/export/STOCK"
             headers = self.stock_headers.copy()
 
@@ -156,7 +157,7 @@ class MARReportManager:
             "storeCodes": store_codes,
             "cpId": int(cp_id),
             "fileType": file_type,
-            "userId": self.user_id,
+            "userId": self.user.id,
             "metadata": {
                 "storeCodes": [str(code) for code in store_codes]
             },
@@ -185,7 +186,7 @@ class MARReportManager:
             "storeCodes": [str(code) for code in store_codes],
             "cpId": int(cp_id),
             "fileType": file_type,
-            "userId": self.user_id,
+            "userId": self.user.id,
             "metadata": {
                 "storeCodes": [str(code) for code in store_codes],
                 "userName": user_name,
@@ -220,14 +221,14 @@ class MARReportManager:
         if report_type == "SEM":
             url = f"{base_url}/api/orderdraft/export/SEM/sidebar"
             params = {
-                'userId': self.user_id,
+                'userId': self.user.id,
                 'viewed': 'true'
             }
             headers = self.headers
         elif report_type == "STOCK":
             url = f"{base_url}/api/export/STOCK/sidebar"
             params = {
-                'userId': self.user_id,
+                'userId': self.user.id,
                 'viewed': 'true'
             }
             headers = self.stock_headers
@@ -380,8 +381,7 @@ class MARReportManager:
         return save_path
 
     def generate_report(self, store_codes: List[int], save_path: Path, report_type: str = "SEM", 
-                       cp_id: str = "10145", file_type: str = "XLSX", 
-                       user_name: str = "LUCAS GABRIEL DA SILVA NERIS") -> Path:
+                       cp_id: str = "10145", file_type: str = "XLSX") -> Path:
         """
         Fluxo completo para gerar e baixar um relatório MAR
 
@@ -403,7 +403,7 @@ class MARReportManager:
 
         try:
             # 1. Criar o relatório
-            request_id = self.create_report(store_codes, report_type, cp_id, file_type, user_name)
+            request_id = self.create_report(store_codes, report_type, cp_id, file_type)
 
             # 2. Aguardar conclusão
             report_data = self.wait_for_report_completion(request_id, report_type)

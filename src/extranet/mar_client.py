@@ -7,6 +7,7 @@ from .authenticator import Authenticator
 from .mar_reports import MARReportManager
 from utils.logger import setup_logger
 from utils.path import get_creds_from_json
+from extranet.mar_user import MARUser
 
 logger = setup_logger(__name__)
 
@@ -20,14 +21,15 @@ class MARClient:
     para geração e download de relatórios
     """
 
-    def __init__(self):
+    def __init__(self, user: MARUser):
         self._authenticator = None
         self._session = None
         self._token_data = None
         self._mar_manager = None
+        self.user = user
         logger.debug("MARClient inicializado")
 
-    def authenticate(self, username: str = creds['user'], password: str = creds['password']) -> dict:
+    def authenticate(self) -> dict:
         """
         Realiza a autenticação no sistema Extranet
 
@@ -45,11 +47,11 @@ class MARClient:
 
         try:
             self._authenticator = Authenticator()
-            self._token_data, self._session = self._authenticator.authenticate(username, password)
+            self._token_data, self._session = self._authenticator.authenticate(self.user.name, self.user.password)
 
             # Inicializa o gerenciador de relatórios MAR
             access_token = self._token_data.get('access_token') or ""
-            self._mar_manager = MARReportManager(self._session, access_token)
+            self._mar_manager = MARReportManager(self._session, access_token, self.user)
 
             logger.info("Autenticação concluída com sucesso")
             return self._token_data
@@ -59,8 +61,7 @@ class MARClient:
             raise
 
     def generate_report(self, store_codes: List[int], save_path: Path, report_type: str = "SEM", 
-                       cp_id: str = "10145", file_type: str = "XLSX", 
-                       user_name: str = "LUCAS GABRIEL DA SILVA NERIS") -> Path:
+                       cp_id: str = "10145", file_type: str = "XLSX") -> Path:
         """
         Gera e baixa um relatório MAR
 
@@ -81,11 +82,10 @@ class MARClient:
         if not self._mar_manager:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
 
-        return self._mar_manager.generate_report(store_codes, save_path, report_type, cp_id, file_type, user_name)
+        return self._mar_manager.generate_report(store_codes, save_path, report_type, cp_id, file_type)
 
     def create_report_only(self, store_codes: List[int], report_type: str = "SEM", 
-                          cp_id: str = "10145", file_type: str = "XLSX", 
-                          user_name: str = "LUCAS GABRIEL DA SILVA NERIS") -> str:
+                          cp_id: str = "10145", file_type: str = "XLSX") -> str:
         """
         Apenas cria um relatório sem aguardar conclusão
 
@@ -105,7 +105,7 @@ class MARClient:
         if not self._mar_manager:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
 
-        return self._mar_manager.create_report(store_codes, report_type, cp_id, file_type, user_name)
+        return self._mar_manager.create_report(store_codes, report_type, cp_id, file_type)
 
     def check_report_status(self, request_id: str, report_type: str = "SEM") -> dict:
         """

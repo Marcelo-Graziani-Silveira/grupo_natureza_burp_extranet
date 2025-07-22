@@ -1,6 +1,7 @@
 from extranet.mar_client import MARClient
+from extranet.mar_user import MARUser
 from utils.logger import setup_logger
-from utils.path import setup_download_paths
+from utils.path import setup_download_paths, get_creds_from_json
 
 logger = setup_logger(__name__)
 
@@ -17,9 +18,13 @@ def extract():
     output_dir = setup_download_paths(subdirname='mar_estoque')['rawdata']
 
     try:
+        # 0. User params from json
+        user_creds = get_creds_from_json(credfile='mar_user_extranet.json')
+        user = MARUser(**user_creds)
+
         # 1. Inicializar cliente
         logger.info("Inicializando cliente de relatórios MAR")
-        client = MARClient()
+        client = MARClient(user=user)
 
         # 2. Autenticar
         logger.info("Realizando autenticação...")
@@ -38,8 +43,7 @@ def extract():
             save_path=stock_save_path,
             report_type="STOCK",
             cp_id="10145",
-            file_type="CSV",
-            user_name="LUCAS GABRIEL DA SILVA NERIS"
+            file_type="CSV"
         )
         logger.info(f"Relatório STOCK gerado com sucesso: {stock_file_path_lojas}")
 
@@ -50,8 +54,7 @@ def extract():
             save_path=stock_save_path,
             report_type="STOCK",
             cp_id="10145",
-            file_type="CSV",
-            user_name="LUCAS GABRIEL DA SILVA NERIS"
+            file_type="CSV"
         )
 
         logger.info(f"Relatório STOCK gerado com sucesso: {stock_file_path_vd}")
