@@ -1,7 +1,7 @@
 import os
 import json
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Any
 import time
 import random
 import string
@@ -33,13 +33,12 @@ def get_data_path() -> Path:
     return datapath
 
 
-def get_login_from_json(credfile: str) -> Dict[str, str]:
+def get_creds_from_json(credfile: str) -> Dict[str, Any]:
     """Obtém as credenciais de login do Extranet a partir de um arquivo JSON"""
     creds_file = get_credentials_path() / credfile
     if not creds_file.exists():
         raise FileNotFoundError(
             f"Arquivo de credenciais não encontrado: {creds_file}\n"
-            "Crie o arquivo com o formato: {\"user\": \"seu_usuario\", \"password\": \"sua_senha\"}"
         )
     with open(creds_file, 'r', encoding='utf-8') as f:
         return json.load(f)

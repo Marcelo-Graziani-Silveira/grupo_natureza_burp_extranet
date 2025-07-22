@@ -1,14 +1,12 @@
 from utils.path import setup_download_paths
 from utils.file_interactions import list_file_today
-from utils.config import get_connection_params
-#from _Modulo_natureza import monitoramento_rpa_post
+from utils.path import get_creds_from_json
 import psycopg2 
 import pandas as pd
-import os
 
 def load():
     #Conectando no banco
-    params = get_connection_params()
+    params = get_creds_from_json(credfile='connectioneverest.json')
     conn = psycopg2.connect(**params)
     conn.autocommit = True
     cursor = conn.cursor()

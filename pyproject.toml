@@ -21,7 +21,10 @@ dependencies = [
     "mkdocs",
     "mkdocs-material",
     "mkdocstrings[python]",
-    "setuptools"
+    "setuptools",
+    "pandas",
+    "psycopg2-binary",
+    "unidecode",
 ]
 
 #[project.optional-dependencies]

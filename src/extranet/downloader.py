@@ -4,7 +4,7 @@ Rotina de download, que executa a autenticação da Extranet e baixa arquivos do
 from typing import List
 from extranet.client import ExtranetClient
 from extranet.endpoints import Endpoint
-from utils.path import get_login_from_json, get_credentials_path, setup_download_paths
+from utils.path import get_creds_from_json, get_credentials_path, setup_download_paths
 from utils.logger import setup_logger
 logger = setup_logger(__name__)
 
@@ -25,7 +25,7 @@ def download(endpoints: List[Endpoint], credfile: str = 'login_extranet.json') -
     logger.info("=== Iniciando Download do Extranet ===")
     try:
         logger.info("Obtendo credenciais de %s...", get_credentials_path() / credfile)
-        creds = get_login_from_json(credfile=credfile)
+        creds = get_creds_from_json(credfile=credfile)
         logger.info(f"Usuário: {creds['user']}")
 
         logger.info("Autenticando no Extranet...")
