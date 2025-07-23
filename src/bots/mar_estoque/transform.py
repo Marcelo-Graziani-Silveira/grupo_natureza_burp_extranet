@@ -1,13 +1,59 @@
 #from _Modulo_natureza import config as c 
 from utils.file_interactions import list_file
 from datetime import datetime, timedelta
-from utils.transform_utils import normalize_dataframe
+from utils.transform_utils import normalize_dataframe, convert_dataframe_types
 import pandas as pd
 import zipfile
 import os
 import re
 #from _Modulo_natureza import monitoramento_rpa_post
 from utils.path import setup_download_paths
+
+dicionario_dtype = {
+    'sku': 'str',
+    'sku_para': 'str',
+    'descricao': 'str',
+    'categoria': 'str',
+    'classe': 'str',
+    'fases_produto': 'str',
+    'data_lancamento': 'timestamp',
+    'data_desativacao': 'timestamp',
+    'pdv': 'str',
+    'estoque_atual': 'int64',
+    'estoque_em_transito': 'int64',
+    'pedido_pendente': 'int64',
+    'cobertura_alvo': 'float64',
+    'estoque_de_seguranca': 'int64',
+    'ddv_previsto': 'float64',
+    'cobertura_atual': 'float64',
+    'cobertura_atual_mais_transito': 'float64',
+    'cobertura_projetada': 'float64',
+    'marca': 'str',
+    'segmento': 'str'
+}
+
+mapeamento = {
+    'SKU': 'sku',
+    'SKU_PARA': 'sku_para',
+    'DESCRICAO': 'descricao',
+    'CATEGORIA': 'categoria',
+    'CLASSE': 'classe',
+    'FASES PRODUTO': 'fases_produto',
+    'LANCAMENTO': 'data_lancamento',
+    'DESATIVACAO': 'data_desativacao',
+    'PDV': 'pdv',
+    'ESTOQUE ATUAL': 'estoque_atual',
+    'ESTOQUE EM TRANSITO': 'estoque_em_transito',
+    'PEDIDO PENDENTE': 'pedido_pendente',
+    'COBERTURA ALVO': 'cobertura_alvo',
+    'ESTOQUE DE SEGURANCA': 'estoque_de_seguranca',
+    'DDV PREVISTO': 'ddv_previsto',
+    'COBERTURA ATUAL': 'cobertura_atual',
+    'COBERTURA ATUAL + TRANSITO': 'cobertura_atual_mais_transito',
+    'COBERTURA PROJETADA': 'cobertura_projetada',
+    'MARCA': 'marca',
+    'SEGMENTO': 'segmento'
+}
 
 def transform():
     # Lista de palavras-chave para definir a marca OUI
@@ -78,6 +124,12 @@ def transform():
         if all_data:
             final_df = pd.concat(all_data, ignore_index=True)
             final_df_completo = final_df.copy()
+            final_df_completo = final_df_completo.rename(columns={k: v for k, v in mapeamento.items() if v is not None})
+            final_df_completo = normalize_dataframe(final_df_completo)
+            final_df_completo = convert_dataframe_types(final_df_completo, dicionario_dtype)
+            final_df_completo['dt_carga'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            base_name = os.path.basename(output_file_completo)
+            final_df_completo['arquivo_origem'] = base_name
             final_df = final_df[['SKU', 'SKU_PARA', 'DESCRICAO', 'CATEGORIA', 'CLASSE', 'FASES PRODUTO', 'LANCAMENTO', 'DESATIVACAO', 'MARCA', 'SEGMENTO']]
             final_df = final_df.drop_duplicates(subset=["SKU"])
             final_df['SKU_PARA'] = final_df['SKU_PARA'].str.replace('-', '')  # Remover espaços em branco
@@ -114,8 +166,8 @@ def transform():
     }
 
     # Caminho para salvar o CSV final
-    output_csv = os.path.join(path['tratado'], "estoque_consolidado.csv")
-    output_csv_completo = os.path.join(path['tratado_completo'], "estoque_completo.csv")
+    output_csv = os.path.join(path['tratado'], "estoque_consolidado" + datetime.now().strftime('%Y-%m-%d') + ".csv")
+    output_csv_completo = os.path.join(path['tratado_completo'], "estoque_completo" + datetime.now().strftime('%Y-%m-%d') + ".csv")
 
     # Executar o processamento
     process_csv_files(pastas_csv, output_csv, output_csv_completo)
