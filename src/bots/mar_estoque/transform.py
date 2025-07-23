@@ -154,7 +154,7 @@ def transform():
 
     # Loop para descompactar os arquivos ZIP no diretório correto
     for Arquivo in Arquivos_zip:
-        if "Loja" in Arquivo:
+        if "loja" in Arquivo:
             unzip_file(Arquivo, path["tratado_loja"])
         else:
             unzip_file(Arquivo, path["tratado_vd"])
