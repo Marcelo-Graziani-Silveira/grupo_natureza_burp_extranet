@@ -25,6 +25,7 @@ dependencies = [
     "pandas",
     "psycopg2-binary",
     "unidecode",
+    "openpyxl",
 ]
 
 #[project.optional-dependencies]
