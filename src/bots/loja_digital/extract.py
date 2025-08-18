@@ -7,7 +7,7 @@ Como usar:
 
 from extranet.endpoints import Endpoint
 from extranet.downloader import download
-from utils.args import parse_date_args
+from utils.args import get_dates_from_argv
 from utils.logger import setup_logger
 
 logger = setup_logger(__name__)
@@ -15,7 +15,7 @@ logger = setup_logger(__name__)
 
 def main():
     # Obtém as datas a partir da linha de comando ou usa padrão
-    dates = parse_date_args()
+    dates = get_dates_from_argv()
 
     # Configuração do endpoint
     endpoint = Endpoint(
@@ -28,12 +28,12 @@ def main():
             "order": "DESC",
             "numPage": "1",
             "numRows": "7",
-            "years": dates["years"],
+            "years": dates['years'],
             "pillars": "Todos",
-            "startCurrentDate": dates["startCurrentDate"],
-            "endCurrentDate": dates["endCurrentDate"],
-            "startPreviousDate": dates["startPreviousDate"],
-            "endPreviousDate": dates["endPreviousDate"],
+            "startCurrentDate": dates['startCurrentDate'],
+            "endCurrentDate": dates['endCurrentDate'],
+            "startPreviousDate": dates['startPreviousDate'],
+            "endPreviousDate": dates['endPreviousDate'],
             "calendarType": "calendar",
             "previousPeriodCycleType": "retail-year",
             "previousPeriodCalendarType": "retail-year",

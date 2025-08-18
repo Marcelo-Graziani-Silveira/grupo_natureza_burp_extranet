@@ -7,7 +7,7 @@ Como usar:
 
 from extranet.endpoints import Endpoint
 from extranet.downloader import download
-from utils.args import parse_date_args
+from utils.args import get_dates_from_argv, parse_ciclos
 from utils.logger import setup_logger
 
 logger = setup_logger(__name__)
@@ -15,7 +15,8 @@ logger = setup_logger(__name__)
 
 def main():
     # Obtém as datas a partir da linha de comando ou usa padrão
-    dates = parse_date_args()
+    dates = get_dates_from_argv()
+    ciclo = parse_ciclos(dates)
 
     endpoints = [
         Endpoint(
@@ -26,10 +27,10 @@ def main():
             "aggregation": "all",
             "years": dates["years"],
             "pillars": "Todos",
-            "startCurrentCycle": "202510",
-            "endCurrentCycle": "202510",
-            "startPreviousCycle": "202410",
-            "endPreviousCycle": "202410",
+            "startCurrentCycle": ciclo["startCurrentCycle"],
+            "endCurrentCycle": ciclo["endCurrentCycle"],
+            "startPreviousCycle": ciclo["startPreviousCycle"],
+            "endPreviousCycle": ciclo["endPreviousCycle"],
             "startCurrentDate": dates["startCurrentDate"],
             "endCurrentDate": dates["endCurrentDate"],
             "startPreviousDate": dates["startPreviousDate"],
@@ -54,10 +55,10 @@ def main():
             "numPage": "1",
             "years": dates["years"],
             "pillars": "Todos",
-            "startCurrentCycle": "202509",
-            "endCurrentCycle": "202509",
-            "startPreviousCycle": "202409",
-            "endPreviousCycle": "202409",
+            "startCurrentCycle": ciclo["startCurrentCycle"],
+            "endCurrentCycle": ciclo["endCurrentCycle"],
+            "startPreviousCycle": ciclo["startPreviousCycle"],
+            "endPreviousCycle": ciclo["endPreviousCycle"],
             "startCurrentDate": dates["startCurrentDate"],
             "endCurrentDate": dates["endCurrentDate"],
             "startPreviousDate": dates["startPreviousDate"],

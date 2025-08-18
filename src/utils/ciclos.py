@@ -1,5 +1,6 @@
 from datetime import datetime
 from bisect import bisect_right
+from typing import Dict
 
 # '%d-%m-%Y' -> datetime
 def get_dt(datestr: str):
@@ -62,14 +63,14 @@ ciclos = [
 datas_inicio = [ciclo[1] for ciclo in ciclos]
 
 # Função de descoberta
-def get_ciclo_from_dt(dt_input: datetime) -> str | None:
+def get_ciclo_from_dt(dt_input: datetime) -> str:
     idx = bisect_right(datas_inicio, dt_input) - 1
     if 0 <= idx < len(ciclos):
         codigo, inicio, fim = ciclos[idx]
         if inicio <= dt_input <= fim:
             return codigo
-    return None
+    return ""
 
-# datestr é assumido estar no formato '%d-%m-%Y'
-def get_ciclo(datestr: str) -> str | None:
-    return get_ciclo_from_dt(get_dt(datestr))
+# datestr é assumido estar no formato '%Y-%m-%d'
+def get_ciclo(datestr: str) -> str:
+    return get_ciclo_from_dt(datetime.strptime(datestr, '%Y-%m-%d'))

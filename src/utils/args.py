@@ -9,8 +9,9 @@ Fornece funcionalidades padronizadas para:
 
 import sys
 from datetime import datetime, timedelta
-from typing import TypedDict, NoReturn
+from typing import TypedDict, NoReturn, Dict
 from utils.logger import setup_logger
+from utils.ciclos import get_ciclo
 
 logger = setup_logger(__name__)
 
@@ -57,17 +58,48 @@ def parse_dates_start_end(days_back: int = 7) -> DateParams:
         # Converte datas para formato ISO (YYYY-MM-DD)
         start_current = start_dt.strftime('%Y-%m-%d')
         end_current = end_dt.strftime('%Y-%m-%d')
-        #start_previous = (start_dt - timedelta(days=365)).strftime('%Y-%m-%d')
-        #end_previous = (end_dt - timedelta(days=365)).strftime('%Y-%m-%d')
 
         return {
-            #"years": str(datetime.now().year),
             "startCurrentDate": start_current,
             "endCurrentDate": end_current,
-            #"startPreviousDate": start_previous,
-            #"endPreviousDate": end_previous,
         }
 
     except ValueError as e:
         logger.error("Erro: Data inválida - %s", e)
         log_usage_and_exit()
+
+
+# date_str is in YYYY-MM-DD format
+def get_year(date_str: str) -> str:
+    return str(datetime.strptime(date_str, "%Y-%m-%d").year)
+
+
+# date_str is in YYYY-MM-DD format
+def subtract_one_in_year(date_str: str) -> str:
+    dt = datetime.strptime(date_str, '%Y-%m-%d')
+    return (dt - timedelta(days=365)).strftime('%Y-%m-%d')
+
+
+def get_dates_from_argv() -> Dict[str, str]:
+    dates = parse_dates_start_end()
+    start_current_date = dates['startCurrentDate']
+    end_current_date = dates['endCurrentDate']
+    start_previous_date = subtract_one_in_year(start_current_date)
+    end_previous_date = subtract_one_in_year(end_current_date)
+    years = get_year(end_current_date)
+    return {
+        "startCurrentDate": start_current_date,
+        "endCurrentDate": end_current_date,
+        "startPreviousDate": start_previous_date,
+        "endPreviousDate": end_previous_date,
+        "years": years,
+    }
+
+
+def parse_ciclos(dates: Dict[str, str]) -> Dict[str, str]:
+    return {
+        "startCurrentCycle": get_ciclo(dates['startCurrentDate']),
+        "endCurrentCycle": get_ciclo(dates['endCurrentDate']),
+        "startPreviousCycle": get_ciclo(dates['startPreviousDate']),
+        "endPreviousCycle": get_ciclo(dates['endPreviousDate']),
+    }
