@@ -20,30 +20,6 @@ def main():
 
     endpoints = [
         Endpoint(
-        label="extranet_segmentacao_base",
-        route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status",
-        key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
-        params={
-            "aggregation": "all",
-            "years": dates["years"],
-            "pillars": "Todos",
-            "startCurrentCycle": ciclo["startCurrentCycle"],
-            "endCurrentCycle": ciclo["endCurrentCycle"],
-            "startPreviousCycle": ciclo["startPreviousCycle"],
-            "endPreviousCycle": ciclo["endPreviousCycle"],
-            "startCurrentDate": dates["startCurrentDate"],
-            "endCurrentDate": dates["endCurrentDate"],
-            "startPreviousDate": dates["startPreviousDate"],
-            "endPreviousDate": dates["endPreviousDate"],
-            "pdvs": "20022",
-            "calendarType": "cycle",
-            "previousPeriodCycleType": "retail-year",
-            "previousPeriodCalendarType": "retail-year",
-            "hour": "00:00+-+14:00",
-            "separationType": "businessDays",
-            "download": "true"
-        }),
-        Endpoint(
         label="extranet_monitoramento_base",
         route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-monitoring-by-pdv",
         key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
@@ -70,6 +46,31 @@ def main():
             "separationType": "businessDays",
             "download": "true"
         }),
+    ] + [
+        Endpoint(
+        label="extranet_segmentacao_base",
+        route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status",
+        key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
+        params={
+            "aggregation": "all",
+            "years": dates["years"],
+            "pillars": "Todos",
+            "startCurrentCycle": ciclo["startCurrentCycle"],
+            "endCurrentCycle": ciclo["endCurrentCycle"],
+            "startPreviousCycle": ciclo["startPreviousCycle"],
+            "endPreviousCycle": ciclo["endPreviousCycle"],
+            "startCurrentDate": dates["startCurrentDate"],
+            "endCurrentDate": dates["endCurrentDate"],
+            "startPreviousDate": dates["startPreviousDate"],
+            "endPreviousDate": dates["endPreviousDate"],
+            "pdvs": pdv,
+            "calendarType": "cycle",
+            "previousPeriodCycleType": "retail-year",
+            "previousPeriodCalendarType": "retail-year",
+            "hour": "00:00+-+14:00",
+            "separationType": "businessDays",
+            "download": "true"
+        }) for pdv in ['20022', '22628']
     ]
 
     # Execução do download
