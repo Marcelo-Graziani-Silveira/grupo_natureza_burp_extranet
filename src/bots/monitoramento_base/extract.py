@@ -10,9 +10,9 @@ Modos de uso:
     Com ciclo específico: Extrai dados diretamente para o ciclo informado
 
 Exemplos:
-    python -m bots.segmentacao_base.extract  # Extrai dados do ciclo de ontem
-    python -m bots.segmentacao_base.extract --dia 2025-08-25  # Extrai dados do ciclo correspondente a 25/08/2025
-    python -m bots.segmentacao_base.extract --ciclo 202511  # Extrai dados diretamente do ciclo 202511
+    python -m bots.monitoramento_base.extract  # Extrai dados do ciclo de ontem
+    python -m bots.monitoramento_base.extract --dia 2025-08-25  # Extrai dados do ciclo correspondente a 25/08/2025
+    python -m bots.monitoramento_base.extract --ciclo 202511  # Extrai dados diretamente do ciclo 202511
 
 Parâmetros da requisição API (exemplo):
     orderBy: pdv
@@ -32,7 +32,7 @@ Parâmetros da requisição API (exemplo):
 import argparse
 from extranet.endpoints import Endpoint
 from extranet.downloader import download
-from utils.ciclos import captacao_extendida, get_month_from_ciclo, get_previous_cycle, yyyymmdd_to_dt, ciclos_dict, get_year_from_ciclo
+from utils.ciclos import captacao_extendida, get_cycle_number, get_previous_cycle, yyyymmdd_to_dt, ciclos_dict, get_year_from_ciclo
 from utils.logger import setup_logger
 import sys
 
@@ -50,9 +50,9 @@ def main():
     parser = argparse.ArgumentParser(
         description='Extrator de dados de monitoramento de base por PDV',
         epilog='Exemplos de uso:\n'
-               '  python -m bots.segmentacao_base.extract\n'
-               '  python -m bots.segmentacao_base.extract --dia 2025-08-25\n'
-               '  python -m bots.segmentacao_base.extract --ciclo 202511',
+               '  python -m bots.monitoramento_base.extract\n'
+               '  python -m bots.monitoramento_base.extract --dia 2025-08-25\n'
+               '  python -m bots.monitoramento_base.extract --ciclo 202511',
         formatter_class=argparse.RawTextHelpFormatter
     )
     parser.add_argument('--dia', type=str, help='Data em formato YYYY-MM-DD')
@@ -92,7 +92,7 @@ def main():
         endpoints.append(
             Endpoint(
                 label="monitoramento_base",
-                filename=f"vd_monitoramento_pdv_{get_month_from_ciclo(ciclo)}-{get_year_from_ciclo(ciclo)}.xlsx",
+                filename=f"vd_monitoramento_pdv_{get_cycle_number(ciclo)}-{get_year_from_ciclo(ciclo)}.xlsx",
                 route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-monitoring-by-pdv",
                 key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
                 params={

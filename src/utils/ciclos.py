@@ -150,7 +150,7 @@ def get_year_from_ciclo(ciclo: str) -> str:
     return ciclo[:4]
 
 
-def get_month_from_ciclo(ciclo: str) -> str:
+def get_cycle_number(ciclo: str) -> str:
     return ciclo[4:6]
 
 
