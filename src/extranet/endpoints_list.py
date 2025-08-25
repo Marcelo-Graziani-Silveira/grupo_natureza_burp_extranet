@@ -1,3 +1,4 @@
+"""NÃO UTILIZADO ATUALMENTE"""
 from typing import Dict, Any
 from extranet.endpoints import Endpoint
 

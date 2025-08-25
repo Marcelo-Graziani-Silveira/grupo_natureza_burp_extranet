@@ -1,6 +1,6 @@
 #from _Modulo_natureza import config as c 
 from utils.file_interactions import list_file_today
-from datetime import datetime, timedelta
+from datetime import datetime
 from utils.transform_utils import normalize_dataframe, convert_dataframe_types
 import pandas as pd
 import unidecode
@@ -29,7 +29,7 @@ dicionario_dtype = {
 def process_csv_files(base_dirs, output_file):
         """
         Percorre as pastas, lê os arquivos CSV e os junta em um único DataFrame.
-        
+
         :param base_dirs: Dicionário com as pastas onde os CSVs estão armazenados.
         :param output_file: Caminho para salvar o CSV consolidado.
         """
@@ -39,17 +39,17 @@ def process_csv_files(base_dirs, output_file):
             if not os.path.exists(pasta):
                 print(f"A pasta {pasta} não existe, pulando...")
                 continue
-            
+
             for arquivo in list_file_today(pasta):
                 if arquivo.endswith(".csv"):  # Garante que só processamos arquivos CSV
                     file_path = os.path.join(pasta, arquivo)
-                    
+
                     try:
                         # Ler CSV
                         df = pd.read_csv(file_path)
                         all_data.append(df)
                         print(f"Arquivo processado: {arquivo}")
-                    
+
                     except Exception as e:
                         print(f"Erro ao ler {arquivo}: {e}")
 
@@ -68,7 +68,7 @@ def process_csv_files(base_dirs, output_file):
         else:
             print("Nenhum arquivo CSV válido encontrado.")
             return None
-        
+
 def transform():
     path = setup_download_paths(subdirname='mfe_portfolio')
     base_dirs = {"rawdata": path['rawdata']}

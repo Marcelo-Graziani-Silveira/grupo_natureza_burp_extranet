@@ -2,7 +2,6 @@ from utils.path import setup_download_paths
 from utils.file_interactions import list_file_today
 from utils.path import get_creds_from_json
 import psycopg2 
-import pandas as pd
 import os
 
 def load():
@@ -31,7 +30,7 @@ def load():
     #Lendo header do csv para pegar nome colunas
     with open(files[0], 'r', encoding='utf-8') as f:
         header = f.readline().strip()
-    
+
     lista_colunas = header.split(';')
 
     # Comando SQL COPY para inserir dados do arquivo CSV na tabela

@@ -5,7 +5,7 @@ import re
 import requests
 from urllib.parse import urlparse, parse_qs
 from typing import Dict, Any, Tuple
-from .config import ExtranetConfig
+from extranet.config import ExtranetConfig
 from utils.crypto import generate_pkce
 
 from utils.logger import setup_logger
