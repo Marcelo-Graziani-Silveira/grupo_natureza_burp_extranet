@@ -1,4 +1,3 @@
-from pathlib import Path
 from extranet.mfe_client import MFEClient
 from utils.path import get_creds_from_json, setup_download_paths
 

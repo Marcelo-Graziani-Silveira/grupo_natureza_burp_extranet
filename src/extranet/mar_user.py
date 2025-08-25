@@ -16,12 +16,9 @@ class MARUser:
 
     def get_correlation_id(self):
         return self.correlation_id
-    
+
     def get_password(self):
         return self.password
-    
+
     def get_display_name(self):
         return self.display_name
-    
-    
-    

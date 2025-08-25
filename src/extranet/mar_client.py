@@ -3,8 +3,8 @@ Cliente específico para relatórios de Reposição MAR
 """
 from pathlib import Path
 from typing import List
-from .authenticator import Authenticator
-from .mar_reports import MARReportManager
+from extranet.authenticator import Authenticator
+from extranet.mar_reports import MARReportManager
 from utils.logger import setup_logger
 from utils.path import get_creds_from_json
 from extranet.mar_user import MARUser

@@ -1,76 +1,160 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from bisect import bisect_right
-from typing import Dict
+from typing import List
 
-# '%d-%m-%Y' -> datetime
-def get_dt(datestr: str):
-    return datetime.strptime(datestr, '%d-%m-%Y')
+def yyyymmdd_to_dt(datestr: str):
+    """'%Y-%m-%d' -> datetime"""
+    return datetime.strptime(datestr, '%Y-%m-%d')
 
-ciclos = [
-    ['202301', get_dt('26-12-2022'), get_dt('22-01-2023')],
-    ['202302', get_dt('23-01-2023'), get_dt('12-02-2023')],
-    ['202303', get_dt('13-02-2023'), get_dt('05-03-2023')],
-    ['202304', get_dt('06-03-2023'), get_dt('26-03-2023')],
-    ['202305', get_dt('27-03-2023'), get_dt('16-04-2023')],
-    ['202306', get_dt('17-04-2023'), get_dt('14-05-2023')],
-    ['202307', get_dt('15-05-2023'), get_dt('28-05-2023')],
-    ['202308', get_dt('29-05-2023'), get_dt('12-06-2023')],
-    ['202309', get_dt('13-06-2023'), get_dt('02-07-2023')],
-    ['202310', get_dt('03-07-2023'), get_dt('23-07-2023')],
-    ['202311', get_dt('24-07-2023'), get_dt('13-08-2023')],
-    ['202312', get_dt('14-08-2023'), get_dt('03-09-2023')],
-    ['202313', get_dt('04-09-2023'), get_dt('24-09-2023')],
-    ['202314', get_dt('25-09-2023'), get_dt('15-10-2023')],
-    ['202315', get_dt('16-10-2023'), get_dt('29-10-2023')],
-    ['202316', get_dt('30-10-2023'), get_dt('26-11-2023')],
-    ['202317', get_dt('27-11-2023'), get_dt('25-12-2023')],
-    ['202401', get_dt('26-12-2023'), get_dt('21-01-2024')],
-    ['202402', get_dt('22-01-2024'), get_dt('11-02-2024')],
-    ['202403', get_dt('12-02-2024'), get_dt('03-03-2024')],
-    ['202404', get_dt('04-03-2024'), get_dt('24-03-2024')],
-    ['202405', get_dt('25-03-2024'), get_dt('14-04-2024')],
-    ['202406', get_dt('15-04-2024'), get_dt('12-05-2024')],
-    ['202407', get_dt('13-05-2024'), get_dt('26-05-2024')],
-    ['202408', get_dt('27-05-2024'), get_dt('12-06-2024')],
-    ['202409', get_dt('13-06-2024'), get_dt('30-06-2024')],
-    ['202410', get_dt('01-07-2024'), get_dt('21-07-2024')],
-    ['202411', get_dt('22-07-2024'), get_dt('11-08-2024')],
-    ['202412', get_dt('12-08-2024'), get_dt('01-09-2024')],
-    ['202413', get_dt('02-09-2024'), get_dt('22-09-2024')],
-    ['202414', get_dt('23-09-2024'), get_dt('13-10-2024')],
-    ['202415', get_dt('14-10-2024'), get_dt('03-11-2024')],
-    ['202416', get_dt('04-11-2024'), get_dt('01-12-2024')],
-    ['202417', get_dt('02-12-2024'), get_dt('25-12-2024')],
-    ['202501', get_dt('26-12-2024'), get_dt('19-01-2025')],
-    ['202502', get_dt('20-01-2025'), get_dt('09-02-2025')],
-    ['202503', get_dt('10-02-2025'), get_dt('02-03-2025')],
-    ['202504', get_dt('03-03-2025'), get_dt('23-03-2025')],
-    ['202505', get_dt('24-03-2025'), get_dt('13-04-2025')],
-    ['202506', get_dt('14-04-2025'), get_dt('11-05-2025')],
-    ['202507', get_dt('12-05-2025'), get_dt('25-05-2025')],
-    ['202508', get_dt('26-05-2025'), get_dt('12-06-2025')],
-    ['202509', get_dt('13-06-2025'), get_dt('29-06-2025')],
-    ['202510', get_dt('30-06-2025'), get_dt('20-07-2025')],
-    ['202511', get_dt('21-07-2025'), get_dt('10-08-2025')],
-    ['202512', get_dt('11-08-2025'), get_dt('31-08-2025')],
-    ['202513', get_dt('01-09-2025'), get_dt('21-09-2025')],
-    ['202514', get_dt('22-09-2025'), get_dt('12-10-2025')],
-    ['202515', get_dt('13-10-2025'), get_dt('02-11-2025')],
-    ['202516', get_dt('03-11-2025'), get_dt('30-11-2025')],
-    ['202517', get_dt('01-12-2025'), get_dt('25-12-2025')],
+ciclos_dict = {
+    '202301': {'ini': '2022-12-26', 'fim': '2023-01-22'},
+    '202302': {'ini': '2023-01-23', 'fim': '2023-02-12'},
+    '202303': {'ini': '2023-02-13', 'fim': '2023-03-05'},
+    '202304': {'ini': '2023-03-06', 'fim': '2023-03-26'},
+    '202305': {'ini': '2023-03-27', 'fim': '2023-04-16'},
+    '202306': {'ini': '2023-04-17', 'fim': '2023-05-14'},
+    '202307': {'ini': '2023-05-15', 'fim': '2023-05-28'},
+    '202308': {'ini': '2023-05-29', 'fim': '2023-06-12'},
+    '202309': {'ini': '2023-06-13', 'fim': '2023-07-02'},
+    '202310': {'ini': '2023-07-03', 'fim': '2023-07-23'},
+    '202311': {'ini': '2023-07-24', 'fim': '2023-08-13'},
+    '202312': {'ini': '2023-08-14', 'fim': '2023-09-03'},
+    '202313': {'ini': '2023-09-04', 'fim': '2023-09-24'},
+    '202314': {'ini': '2023-09-25', 'fim': '2023-10-15'},
+    '202315': {'ini': '2023-10-16', 'fim': '2023-10-29'},
+    '202316': {'ini': '2023-10-30', 'fim': '2023-11-26'},
+    '202317': {'ini': '2023-11-27', 'fim': '2023-12-25'},
+    '202401': {'ini': '2023-12-26', 'fim': '2024-01-21'},
+    '202402': {'ini': '2024-01-22', 'fim': '2024-02-11'},
+    '202403': {'ini': '2024-02-12', 'fim': '2024-03-03'},
+    '202404': {'ini': '2024-03-04', 'fim': '2024-03-24'},
+    '202405': {'ini': '2024-03-25', 'fim': '2024-04-14'},
+    '202406': {'ini': '2024-04-15', 'fim': '2024-05-12'},
+    '202407': {'ini': '2024-05-13', 'fim': '2024-05-26'},
+    '202408': {'ini': '2024-05-27', 'fim': '2024-06-12'},
+    '202409': {'ini': '2024-06-13', 'fim': '2024-06-30'},
+    '202410': {'ini': '2024-07-01', 'fim': '2024-07-21'},
+    '202411': {'ini': '2024-07-22', 'fim': '2024-08-11'},
+    '202412': {'ini': '2024-08-12', 'fim': '2024-09-01'},
+    '202413': {'ini': '2024-09-02', 'fim': '2024-09-22'},
+    '202414': {'ini': '2024-09-23', 'fim': '2024-10-13'},
+    '202415': {'ini': '2024-10-14', 'fim': '2024-11-03'},
+    '202416': {'ini': '2024-11-04', 'fim': '2024-12-01'},
+    '202417': {'ini': '2024-12-02', 'fim': '2024-12-25'},
+    '202501': {'ini': '2024-12-26', 'fim': '2025-01-19'},
+    '202502': {'ini': '2025-01-20', 'fim': '2025-02-09'},
+    '202503': {'ini': '2025-02-10', 'fim': '2025-03-02'},
+    '202504': {'ini': '2025-03-03', 'fim': '2025-03-23'},
+    '202505': {'ini': '2025-03-24', 'fim': '2025-04-13'},
+    '202506': {'ini': '2025-04-14', 'fim': '2025-05-11'},
+    '202507': {'ini': '2025-05-12', 'fim': '2025-05-25'},
+    '202508': {'ini': '2025-05-26', 'fim': '2025-06-12'},
+    '202509': {'ini': '2025-06-13', 'fim': '2025-06-29'},
+    '202510': {'ini': '2025-06-30', 'fim': '2025-07-20'},
+    '202511': {'ini': '2025-07-21', 'fim': '2025-08-10'},
+    '202512': {'ini': '2025-08-11', 'fim': '2025-08-31'},
+    '202513': {'ini': '2025-09-01', 'fim': '2025-09-21'},
+    '202514': {'ini': '2025-09-22', 'fim': '2025-10-12'},
+    '202515': {'ini': '2025-10-13', 'fim': '2025-11-02'},
+    '202516': {'ini': '2025-11-03', 'fim': '2025-11-30'},
+    '202517': {'ini': '2025-12-01', 'fim': '2025-12-25'},
+}
+
+ciclos_list = [
+    ['202301', yyyymmdd_to_dt('2022-12-26'), yyyymmdd_to_dt('2023-01-22')],
+    ['202302', yyyymmdd_to_dt('2023-01-23'), yyyymmdd_to_dt('2023-02-12')],
+    ['202303', yyyymmdd_to_dt('2023-02-13'), yyyymmdd_to_dt('2023-03-05')],
+    ['202304', yyyymmdd_to_dt('2023-03-06'), yyyymmdd_to_dt('2023-03-26')],
+    ['202305', yyyymmdd_to_dt('2023-03-27'), yyyymmdd_to_dt('2023-04-16')],
+    ['202306', yyyymmdd_to_dt('2023-04-17'), yyyymmdd_to_dt('2023-05-14')],
+    ['202307', yyyymmdd_to_dt('2023-05-15'), yyyymmdd_to_dt('2023-05-28')],
+    ['202308', yyyymmdd_to_dt('2023-05-29'), yyyymmdd_to_dt('2023-06-12')],
+    ['202309', yyyymmdd_to_dt('2023-06-13'), yyyymmdd_to_dt('2023-07-02')],
+    ['202310', yyyymmdd_to_dt('2023-07-03'), yyyymmdd_to_dt('2023-07-23')],
+    ['202311', yyyymmdd_to_dt('2023-07-24'), yyyymmdd_to_dt('2023-08-13')],
+    ['202312', yyyymmdd_to_dt('2023-08-14'), yyyymmdd_to_dt('2023-09-03')],
+    ['202313', yyyymmdd_to_dt('2023-09-04'), yyyymmdd_to_dt('2023-09-24')],
+    ['202314', yyyymmdd_to_dt('2023-09-25'), yyyymmdd_to_dt('2023-10-15')],
+    ['202315', yyyymmdd_to_dt('2023-10-16'), yyyymmdd_to_dt('2023-10-29')],
+    ['202316', yyyymmdd_to_dt('2023-10-30'), yyyymmdd_to_dt('2023-11-26')],
+    ['202317', yyyymmdd_to_dt('2023-11-27'), yyyymmdd_to_dt('2023-12-25')],
+    ['202401', yyyymmdd_to_dt('2023-12-26'), yyyymmdd_to_dt('2024-01-21')],
+    ['202402', yyyymmdd_to_dt('2024-01-22'), yyyymmdd_to_dt('2024-02-11')],
+    ['202403', yyyymmdd_to_dt('2024-02-12'), yyyymmdd_to_dt('2024-03-03')],
+    ['202404', yyyymmdd_to_dt('2024-03-04'), yyyymmdd_to_dt('2024-03-24')],
+    ['202405', yyyymmdd_to_dt('2024-03-25'), yyyymmdd_to_dt('2024-04-14')],
+    ['202406', yyyymmdd_to_dt('2024-04-15'), yyyymmdd_to_dt('2024-05-12')],
+    ['202407', yyyymmdd_to_dt('2024-05-13'), yyyymmdd_to_dt('2024-05-26')],
+    ['202408', yyyymmdd_to_dt('2024-05-27'), yyyymmdd_to_dt('2024-06-12')],
+    ['202409', yyyymmdd_to_dt('2024-06-13'), yyyymmdd_to_dt('2024-06-30')],
+    ['202410', yyyymmdd_to_dt('2024-07-01'), yyyymmdd_to_dt('2024-07-21')],
+    ['202411', yyyymmdd_to_dt('2024-07-22'), yyyymmdd_to_dt('2024-08-11')],
+    ['202412', yyyymmdd_to_dt('2024-08-12'), yyyymmdd_to_dt('2024-09-01')],
+    ['202413', yyyymmdd_to_dt('2024-09-02'), yyyymmdd_to_dt('2024-09-22')],
+    ['202414', yyyymmdd_to_dt('2024-09-23'), yyyymmdd_to_dt('2024-10-13')],
+    ['202415', yyyymmdd_to_dt('2024-10-14'), yyyymmdd_to_dt('2024-11-03')],
+    ['202416', yyyymmdd_to_dt('2024-11-04'), yyyymmdd_to_dt('2024-12-01')],
+    ['202417', yyyymmdd_to_dt('2024-12-02'), yyyymmdd_to_dt('2024-12-25')],
+    ['202501', yyyymmdd_to_dt('2024-12-26'), yyyymmdd_to_dt('2025-01-19')],
+    ['202502', yyyymmdd_to_dt('2025-01-20'), yyyymmdd_to_dt('2025-02-09')],
+    ['202503', yyyymmdd_to_dt('2025-02-10'), yyyymmdd_to_dt('2025-03-02')],
+    ['202504', yyyymmdd_to_dt('2025-03-03'), yyyymmdd_to_dt('2025-03-23')],
+    ['202505', yyyymmdd_to_dt('2025-03-24'), yyyymmdd_to_dt('2025-04-13')],
+    ['202506', yyyymmdd_to_dt('2025-04-14'), yyyymmdd_to_dt('2025-05-11')],
+    ['202507', yyyymmdd_to_dt('2025-05-12'), yyyymmdd_to_dt('2025-05-25')],
+    ['202508', yyyymmdd_to_dt('2025-05-26'), yyyymmdd_to_dt('2025-06-12')],
+    ['202509', yyyymmdd_to_dt('2025-06-13'), yyyymmdd_to_dt('2025-06-29')],
+    ['202510', yyyymmdd_to_dt('2025-06-30'), yyyymmdd_to_dt('2025-07-20')],
+    ['202511', yyyymmdd_to_dt('2025-07-21'), yyyymmdd_to_dt('2025-08-10')],
+    ['202512', yyyymmdd_to_dt('2025-08-11'), yyyymmdd_to_dt('2025-08-31')],
+    ['202513', yyyymmdd_to_dt('2025-09-01'), yyyymmdd_to_dt('2025-09-21')],
+    ['202514', yyyymmdd_to_dt('2025-09-22'), yyyymmdd_to_dt('2025-10-12')],
+    ['202515', yyyymmdd_to_dt('2025-10-13'), yyyymmdd_to_dt('2025-11-02')],
+    ['202516', yyyymmdd_to_dt('2025-11-03'), yyyymmdd_to_dt('2025-11-30')],
+    ['202517', yyyymmdd_to_dt('2025-12-01'), yyyymmdd_to_dt('2025-12-25')],
 ]
 
-datas_inicio = [ciclo[1] for ciclo in ciclos]
+datas_inicio = [ciclo[1] for ciclo in ciclos_list]
+
 
 # Função de descoberta
 def get_ciclo_from_dt(dt_input: datetime) -> str:
     idx = bisect_right(datas_inicio, dt_input) - 1
-    if 0 <= idx < len(ciclos):
-        codigo, inicio, fim = ciclos[idx]
+    if 0 <= idx < len(ciclos_list):
+        codigo, inicio, fim = ciclos_list[idx]
         if inicio <= dt_input <= fim:
             return codigo
     return ""
 
+
 # datestr é assumido estar no formato '%Y-%m-%d'
-def get_ciclo(datestr: str) -> str:
+def get_ciclo_from_yyyymmdd(datestr: str) -> str:
     return get_ciclo_from_dt(datetime.strptime(datestr, '%Y-%m-%d'))
+
+
+def captacao_extendida(dia: datetime = datetime.today()-timedelta(days=1)) -> List[str]:
+    """Retorna uma lista de um ou dois ciclos. O primeiro ciclo é relativo à data-12, e o segundo à data
+
+    Args:
+        dia (datetime, optional): data de entrada. Valor padrao: datetime.today().
+
+    Returns:
+        list: lista de um ou dois ciclos para a extracao do relatório.
+    """
+    data_1 = dia - timedelta(days=12)
+    data_2 = dia
+    return list(set([get_ciclo_from_dt(data_1), get_ciclo_from_dt(data_2)]))
+
+
+def get_year_from_ciclo(ciclo: str) -> str:
+    return ciclo[:4]
+
+
+def get_month_from_ciclo(ciclo: str) -> str:
+    return ciclo[4:6]
+
+
+def get_previous_cycle(ciclo: str) -> str:
+    """Example: 202511 -> 202411"""
+    year = int(get_year_from_ciclo(ciclo))
+    return str(year-1) + ciclo[-2:]

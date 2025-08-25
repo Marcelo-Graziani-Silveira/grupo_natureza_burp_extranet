@@ -130,7 +130,10 @@ class ExtranetClient:
 
         # Garantir que o diretório existe
         os.makedirs(savepath, exist_ok=True)
-        filename = generate_unique_filename(basename=endpoint.label)
+        if endpoint.filename:
+            filename = endpoint.filename
+        else:
+            filename = generate_unique_filename(basename=endpoint.label)
         filepath = savepath/filename
 
         # Executar download

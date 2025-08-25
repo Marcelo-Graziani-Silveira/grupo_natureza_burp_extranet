@@ -20,34 +20,6 @@ def main():
 
     endpoints = [
         Endpoint(
-        label="extranet_monitoramento_base",
-        route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-monitoring-by-pdv",
-        key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
-        params={
-            "orderBy": "pdv",
-            "order": "DESC",
-            "aggregation": "pdv",
-            "numRows": "7",
-            "numPage": "1",
-            "years": dates["years"],
-            "pillars": "Todos",
-            "startCurrentCycle": ciclo["startCurrentCycle"],
-            "endCurrentCycle": ciclo["endCurrentCycle"],
-            "startPreviousCycle": ciclo["startPreviousCycle"],
-            "endPreviousCycle": ciclo["endPreviousCycle"],
-            "startCurrentDate": dates["startCurrentDate"],
-            "endCurrentDate": dates["endCurrentDate"],
-            "startPreviousDate": dates["startPreviousDate"],
-            "endPreviousDate": dates["endPreviousDate"],
-            "calendarType": "cycle",
-            "previousPeriodCycleType": "retail-year",
-            "previousPeriodCalendarType": "retail-year",
-            "hour": "00:00+-+23:00",
-            "separationType": "businessDays",
-            "download": "true"
-        }),
-    ] + [
-        Endpoint(
         label="extranet_segmentacao_base",
         route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status",
         key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",

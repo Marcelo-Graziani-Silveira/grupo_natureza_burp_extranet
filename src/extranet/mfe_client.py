@@ -3,8 +3,8 @@ Cliente específico para relatórios de Portfolio MFE
 """
 from pathlib import Path
 from typing import List, Dict, Any
-from .authenticator import Authenticator
-from .mfe_reports import MFEReportManager
+from extranet.authenticator import Authenticator
+from extranet.mfe_reports import MFEReportManager
 from utils.logger import setup_logger
 from utils.path import get_creds_from_json
 
