@@ -1,12 +1,12 @@
-from _Modulo_natureza import config as c 
-from _Modulo_natureza import file_interactions as f
-from _Modulo_natureza import monitoramento_rpa_post
+#from _Modulo_natureza import config as c 
+from utils.file_interactions import list_file_today
+from utils.path import setup_download_paths
 import pandas as pd
 import os
 import warnings
 warnings.filterwarnings("ignore")
 
-def monitoramento_base_transform():
+def transform():
     def tratamento(df, nome):
         df.columns = ['codigo_pdv', 'base_total', 'base_ativa', 'ativos_base_total', 'base_multimarca', 'reais_por_ativo', 'inativos_i1_i3', 'inativos_i4_i6', 'percentual_atividade_total', 'percentual_churn', 'inicios', 'reinicios', 'i6_recuperados', 'perda_base']
         df.drop(df[df['codigo_pdv'] == 'TOTAL'].index, inplace=True)
@@ -30,9 +30,9 @@ def monitoramento_base_transform():
         
         return df
 
-    path = c.get_file_path(os.path.join(os.path.dirname(__file__), 'path.json'))
+    path = setup_download_paths(subdirname='monitoramento_base')
 
-    files = f.list_file_today(path['rawdata'])
+    files = list_file_today(path['rawdata'])
 
     for file in files:
         
@@ -41,5 +41,6 @@ def monitoramento_base_transform():
         df = tratamento(df, nome)
         df.to_csv(os.path.join(path['tratado'], nome), sep=';', encoding='utf-8', index=False)
 
-# Monitoramento
-monitoramento_rpa_post.monitorar_rpa(monitoramento_base_transform, 'bot_monitoramento_base')
+if __name__ == "__main__":
+    transform()
+

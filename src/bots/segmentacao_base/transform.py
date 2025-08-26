@@ -1,13 +1,13 @@
-from _Modulo_natureza import config as c 
-from _Modulo_natureza import file_interactions as f
-from _Modulo_natureza import monitoramento_rpa_post
+#from _Modulo_natureza import config as c 
+from utils.file_interactions import list_file_today
+from utils.path import setup_download_paths
 import pandas as pd
 import os
 import warnings
 from unidecode import unidecode
 warnings.filterwarnings("ignore")
 
-def segmentacao_base_trasnform():
+def transform():
     def tratamento(df, file, colunas):
         df.columns = ['tier'] + colunas
         
@@ -22,9 +22,9 @@ def segmentacao_base_trasnform():
         
         return df
 
-    path = c.get_file_path(os.path.join(os.path.dirname(__file__), 'path.json'))
+    path = setup_download_paths(subdirname='segmentacao_base')
 
-    files = f.list_file_today(path['rawdata'])
+    files = list_file_today(path['rawdata'])
 
     for file in files:
         sheets = pd.ExcelFile(file).sheet_names
@@ -54,5 +54,5 @@ def segmentacao_base_trasnform():
         df = tratamento(df, nome, colunas)
         df.to_csv(os.path.join(path['tratado'], nome), sep=';', encoding='utf-8', index=False)
 
-# Monitoramento
-monitoramento_rpa_post.monitorar_rpa(segmentacao_base_trasnform, 'bot_vd_segmentacao_base')
+if __name__ == "__main__":
+    transform()

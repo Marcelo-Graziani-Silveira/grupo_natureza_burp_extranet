@@ -1,21 +1,21 @@
-from _Modulo_natureza import config as c
-from _Modulo_natureza import file_interactions as fl
-from _Modulo_natureza import monitoramento_rpa_post 
+from utils.file_interactions import list_file_today
+from utils.path import setup_download_paths
+from utils.path import get_creds_from_json
 import psycopg2 
 import os
 
-def segmentacao_base_load():
+def load():
     ## Conectando no banco ##
-    params = c.get_connection_params()
+    params = get_creds_from_json(credfile='connectioneverest.json')
     conn = psycopg2.connect(**params)
     conn.autocommit = True
     cursor = conn.cursor()
 
     ## Setando caminho com os arquivos nao tratados e tratados ##
-    path = c.get_file_path(os.path.join(os.path.dirname(__file__), 'path.json'))
+    path = setup_download_paths(subdirname='segmentacao_base')
 
     ## Listando arquivos tratados para serem inseridos no banco ##
-    files = fl.list_file_today(path['tratado'])  
+    files = list_file_today(path['tratado'])  
 
     ## Nome da tabela onde os dados serão inseridos ##
     nome_tabela = 'vd_segmentacao_base'
@@ -51,4 +51,6 @@ def segmentacao_base_load():
     conn.close()
 
 # Monitoramento
-monitoramento_rpa_post.monitorar_rpa(segmentacao_base_load, 'bot_vd_segmentacao_base')
+if __name__ == "__main__":
+    load()
+
