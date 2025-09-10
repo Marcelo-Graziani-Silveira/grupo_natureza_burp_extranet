@@ -87,7 +87,7 @@ class ExtranetClient:
             raise Exception(f"Requisição à API falhou: {response.status_code}")
 
         logger.debug("URL de download obtida com sucesso")
-        return response.json()['data']
+        return endpoint.json_get_method(response.json())
 
     def download_file(self, url: str, filepath: Path) -> None:
         """
