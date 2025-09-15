@@ -1,4 +1,4 @@
-from _Modulo_natureza import config as c 
+#from _Modulo_natureza import config as c 
 from _Modulo_natureza import file_interactions as f
 from _Modulo_natureza import transform_utils as tu
 from _Modulo_natureza import monitoramento_rpa_post
