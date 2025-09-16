@@ -19,14 +19,14 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description='Extrator de dados do Omni Qualidade E-commerce',
         epilog='Exemplos de uso:\n'
-               '  python -m bots.omni_quality.extract # start_date = d-30, end_date = d-1\n'
+               '  python -m bots.omni_quality.extract # start_date = 1º do mês, end_date = d-1\n'
                '  python -m bots.omni_quality.extract 2025-08-01 2025-08-31\n',
         formatter_class=argparse.RawTextHelpFormatter
     )
     parser.add_argument(
         'start_date',
         nargs='?',
-        help='Data de início no formato YYYY-MM-DD (padrão: 30 dias atrás)'
+        help='Data de início no formato YYYY-MM-DD (padrão: primeiro dia do mês atual)'
     )
     parser.add_argument(
         'end_date',
@@ -36,10 +36,14 @@ def parse_args():
     return parser.parse_args()
 
 def get_default_dates():
-    """Return default start (d-30) and end (d-1) dates as strings."""
-    yesterday = datetime.now() - timedelta(days=1)
-    thirty_days_ago = yesterday - timedelta(days=30)
-    return thirty_days_ago.strftime('%Y-%m-%d'), yesterday.strftime('%Y-%m-%d')
+    """Return default start (first day of current month) and end (d-1) dates as strings."""
+    today = datetime.now()
+    yesterday = today - timedelta(days=1)
+    
+    # Primeiro dia do mês atual
+    first_day_of_month = today.replace(day=1)
+    
+    return first_day_of_month.strftime('%Y-%m-%d'), yesterday.strftime('%Y-%m-%d')
 
 def validate_date(date_str):
     """Validate if a string is a valid date in YYYY-MM-DD format."""
