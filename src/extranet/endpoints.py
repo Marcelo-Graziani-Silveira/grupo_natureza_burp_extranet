@@ -14,7 +14,8 @@ class Endpoint:
     def __init__(self, label: str, route: str,
                  key: str, params: Dict[str, Any],
                  filename: Optional[str] = None,
-                 json_get_method: Callable = lambda json_obj: json_obj['data']):
+                 json_get_method: Callable = lambda json_obj: json_obj['data'],
+                 custom_headers: Optional[Dict[str, str]] = None):
         self.label = label
         self.route = route
         self.key = key
@@ -22,6 +23,7 @@ class Endpoint:
         self.filename = filename
         self.config = ExtranetConfig.get_endpoint_config()
         self.json_get_method = json_get_method
+        self.custom_headers = custom_headers or {}
         logger.debug("Inicializando endpoint %s...", self.label)
 
     def get_url(self) -> str:
@@ -38,7 +40,9 @@ class Endpoint:
         Returns:
             Dicionário contendo todos os headers necessários
         """
-        headers = self.config['headers']
+        headers = self.config['headers'].copy()
         headers["Authorization"] = f"Bearer {access_token}"
         headers["X-Api-Key"] = self.key
+        # Adiciona headers customizados se fornecidos
+        headers.update(self.custom_headers)
         return headers

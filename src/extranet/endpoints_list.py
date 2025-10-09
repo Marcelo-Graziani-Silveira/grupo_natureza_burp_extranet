@@ -220,6 +220,29 @@ def get_endpoint(name: str, new_params: Dict[str, Any] = {}) -> Endpoint | None:
                 'hour': '00:00+-+10:00',
                 'separationType': 'businessDays',
                 'download': 'true'
+            }),
+
+        'treinamentos': Endpoint(
+            label='treinamentos',
+            route='https://backend-core.prd.franqueado.grupoboticario.digital/export-file',
+            key='Tm4EKwkniyqOeCnsxkfI4Av9Xj9YK9Q8saPexGM0',
+            params={
+                'years': '2025',
+                'pillars': 'Todos',
+                'startCurrentDate': '2025-10-08',  # Data de conclusão
+                'endCurrentDate': '2025-10-08',    # Mesma data (apenas conclusão)
+                'startPreviousDate': '2024-10-08', # Data do ano anterior
+                'endPreviousDate': '2024-10-08',   # Mesma data do ano anterior
+                'calendarType': 'calendar',
+                'previousPeriodCycleType': 'retail-year',
+                'previousPeriodCalendarType': 'custom',
+                'hour': '00:00+-+23:00',
+                'separationType': 'businessDays'
+            },
+            custom_headers={
+                'Revenue-Type': 'gross-revenue',
+                'Cp-Code': '10145',
+                'Dash-View-Name': 'trainings/selling-force'
             })
 
     }

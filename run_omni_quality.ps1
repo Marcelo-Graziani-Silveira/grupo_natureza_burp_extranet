@@ -53,3 +53,4 @@ try {
     # Voltar ao diretório original
     Set-Location $PROJECT_ROOT
 }
+
