@@ -22,3 +22,9 @@ theme:
 
 plugins:
   - mkdocstrings
+
+nav:
+  - Início: index.md
+  - Cliente MFE: MFE_CLIENT.md
+  - Formatos de Resposta: RESPONSE_FORMATS.md
+  - Bot Extranet Fidelidade: bot_extranet_fidelidade/index.md

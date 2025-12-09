@@ -229,21 +229,24 @@ def get_endpoint(name: str, new_params: Dict[str, Any] = {}) -> Endpoint | None:
             params={
                 'years': '2025',
                 'pillars': 'Todos',
-                'startCurrentDate': '2025-10-08',  # Data de conclusão
-                'endCurrentDate': '2025-10-08',    # Mesma data (apenas conclusão)
-                'startPreviousDate': '2024-10-08', # Data do ano anterior
-                'endPreviousDate': '2024-10-08',   # Mesma data do ano anterior
+                'startCurrentDate': '2025-12-07',  # Data de conclusão
+                'endCurrentDate': '2025-12-07',    # Mesma data (apenas conclusão)
+                'startPreviousDate': '2024-12-02',  # Data do ano anterior - 5 dias (365 dias antes - 5 dias)
+                'endPreviousDate': '2024-12-08',    # Data do ano anterior + 1 dia (365 dias antes + 1 dia)
+                'partial': 'YEAR_TO_DATE',
                 'calendarType': 'calendar',
                 'previousPeriodCycleType': 'retail-year',
                 'previousPeriodCalendarType': 'custom',
                 'hour': '00:00+-+23:00',
-                'separationType': 'businessDays'
+                'separationType': 'businessDays',
+                'transfers': 'no-transfers'
             },
             custom_headers={
                 'Revenue-Type': 'gross-revenue',
                 'Cp-Code': '10145',
                 'Dash-View-Name': 'trainings/selling-force'
-            })
+            },
+            json_get_method=lambda json_obj: json_obj['data'][0]['downloadUrl'])
 
     }
 

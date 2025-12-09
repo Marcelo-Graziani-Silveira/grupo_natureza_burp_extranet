@@ -15,7 +15,9 @@ class Endpoint:
                  key: str, params: Dict[str, Any],
                  filename: Optional[str] = None,
                  json_get_method: Callable = lambda json_obj: json_obj['data'],
-                 custom_headers: Optional[Dict[str, str]] = None):
+                 custom_headers: Optional[Dict[str, str]] = None,
+                 method: str = 'GET',
+                 json_body: Optional[Dict[str, Any]] = None):
         self.label = label
         self.route = route
         self.key = key
@@ -24,6 +26,8 @@ class Endpoint:
         self.config = ExtranetConfig.get_endpoint_config()
         self.json_get_method = json_get_method
         self.custom_headers = custom_headers or {}
+        self.method = method.upper()
+        self.json_body = json_body
         logger.debug("Inicializando endpoint %s...", self.label)
 
     def get_url(self) -> str:

@@ -33,7 +33,17 @@ def download(endpoints: List[Endpoint], credfile: str = 'login_extranet.json') -
         client.authenticate(creds['user'], creds['password'])
 
         for endpoint in endpoints:
-            rawdata_path = setup_download_paths(subdirname=endpoint.label)['rawdata']
+            # Configurar paths - verificar se precisa de rawdata_pessoa ou rawdata_pdv (para extranet_treinamentos)
+            if endpoint.label == 'extranet_treinamentos_pessoa':
+                rawdata_paths = setup_download_paths(subdirname='extranet_treinamentos', extradirs=['rawdata_pessoa', 'rawdata_pdv'])
+                rawdata_path = rawdata_paths.get('rawdata_pessoa', rawdata_paths['rawdata'])
+            elif endpoint.label == 'extranet_treinamentos_pdv':
+                rawdata_paths = setup_download_paths(subdirname='extranet_treinamentos', extradirs=['rawdata_pessoa', 'rawdata_pdv'])
+                rawdata_path = rawdata_paths.get('rawdata_pdv', rawdata_paths['rawdata'])
+            else:
+                rawdata_paths = setup_download_paths(subdirname=endpoint.label)
+                rawdata_path = rawdata_paths['rawdata']
+            
             logger.info("Processando endpoint %s...", endpoint.label)
             logger.debug("Usando diretório de download: %s", rawdata_path)
             client.download_from_endpoint(endpoint=endpoint, savepath=rawdata_path)
