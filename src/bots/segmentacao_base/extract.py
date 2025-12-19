@@ -26,7 +26,7 @@ Parâmetros da requisição API (exemplo):
     "endCurrentDate": "2025-08-10",
     "startPreviousDate": "2024-07-22",
     "endPreviousDate": "2024-08-11",
-    "pdvs": "22628",
+    # "pdvs": "22628",  # Comentado: filtro por PDV específico (não utilizado atualmente)
     "calendarType": "cycle",
     "previousPeriodCycleType": "retail-year",
     "previousPeriodCalendarType": "retail-year",
@@ -66,7 +66,8 @@ def main():
 
     args = parser.parse_args()
 
-    pdvs = ['20022', '22628']
+    # Filtro de PDVs comentado - caso precise filtrar por PDVs específicos no futuro, descomente as linhas abaixo
+    # pdvs = ['20022', '22628']
 
     # Log do início do processo
     logger.info("Iniciando extração de dados de segmentação de base")
@@ -98,36 +99,69 @@ def main():
 
     for ciclo in ciclos:
         logger.info(f"Configurando endpoint para o ciclo {ciclo}")
-        for pdv in pdvs:
-            logger.info(f"  Configurando endpoint para PDV: {pdv}")
-            endpoints.append(
-                Endpoint(
-                    label="segmentacao_base",
-                    filename=f"vd_segmentacao_base_{pdv}_{get_cycle_number(ciclo)}-{get_year_from_ciclo(ciclo)}.xlsx",
-                    route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status",
-                    key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
-                    params={
-                        "aggregation": "all",
-                        "years": get_year_from_ciclo(ciclo),
-                        "pillars": "Todos",
-                        "startCurrentCycle": ciclo,
-                        "endCurrentCycle": ciclo,
-                        "startPreviousCycle": get_previous_cycle(ciclo),
-                        "endPreviousCycle": get_previous_cycle(ciclo),
-                        "startCurrentDate": ciclos_dict[ciclo]['ini'],
-                        "endCurrentDate": ciclos_dict[ciclo]['fim'],
-                        "startPreviousDate": ciclos_dict[get_previous_cycle(ciclo)]['ini'],
-                        "endPreviousDate": ciclos_dict[get_previous_cycle(ciclo)]['fim'],
-                        "pdvs": pdv,
-                        "calendarType": "cycle",
-                        "previousPeriodCycleType": "retail-year",
-                        "previousPeriodCalendarType": "retail-year",
-                        "hour": "00:00+-+23:00",
-                        "separationType": "businessDays",
-                        "download": "true"
-                    }
-                )
+        
+        # Código comentado: filtro por PDVs específicos (20022 e 22628)
+        # Caso precise filtrar por PDVs específicos no futuro, descomente o bloco abaixo e comente o bloco ativo
+        # for pdv in pdvs:
+        #     logger.info(f"  Configurando endpoint para PDV: {pdv}")
+        #     endpoints.append(
+        #         Endpoint(
+        #             label="segmentacao_base",
+        #             filename=f"vd_segmentacao_base_{pdv}_{get_cycle_number(ciclo)}-{get_year_from_ciclo(ciclo)}.xlsx",
+        #             route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status",
+        #             key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
+        #             params={
+        #                 "aggregation": "all",
+        #                 "years": get_year_from_ciclo(ciclo),
+        #                 "pillars": "Todos",
+        #                 "startCurrentCycle": ciclo,
+        #                 "endCurrentCycle": ciclo,
+        #                 "startPreviousCycle": get_previous_cycle(ciclo),
+        #                 "endPreviousCycle": get_previous_cycle(ciclo),
+        #                 "startCurrentDate": ciclos_dict[ciclo]['ini'],
+        #                 "endCurrentDate": ciclos_dict[ciclo]['fim'],
+        #                 "startPreviousDate": ciclos_dict[get_previous_cycle(ciclo)]['ini'],
+        #                 "endPreviousDate": ciclos_dict[get_previous_cycle(ciclo)]['fim'],
+        #                 "pdvs": pdv,
+        #                 "calendarType": "cycle",
+        #                 "previousPeriodCycleType": "retail-year",
+        #                 "previousPeriodCalendarType": "retail-year",
+        #                 "hour": "00:00+-+23:00",
+        #                 "separationType": "businessDays",
+        #                 "download": "true"
+        #             }
+        #         )
+        #     )
+        
+        # Versão ativa: sem filtro de PDV (retorna dados de todos os PDVs)
+        endpoints.append(
+            Endpoint(
+                label="segmentacao_base",
+                filename=f"vd_segmentacao_base_{get_cycle_number(ciclo)}-{get_year_from_ciclo(ciclo)}.xlsx",
+                route="https://backend-dashboards.prd.franqueado.grupoboticario.digital/base-status",
+                key="8V5pUI1u1y3dFASezqZYY6iZvkUXDHZO6Ol66ja5",
+                params={
+                    "aggregation": "all",
+                    "years": get_year_from_ciclo(ciclo),
+                    "pillars": "Todos",
+                    "startCurrentCycle": ciclo,
+                    "endCurrentCycle": ciclo,
+                    "startPreviousCycle": get_previous_cycle(ciclo),
+                    "endPreviousCycle": get_previous_cycle(ciclo),
+                    "startCurrentDate": ciclos_dict[ciclo]['ini'],
+                    "endCurrentDate": ciclos_dict[ciclo]['fim'],
+                    "startPreviousDate": ciclos_dict[get_previous_cycle(ciclo)]['ini'],
+                    "endPreviousDate": ciclos_dict[get_previous_cycle(ciclo)]['fim'],
+                    # "pdvs": pdv,  # Comentado: parâmetro de filtro por PDV específico
+                    "calendarType": "cycle",
+                    "previousPeriodCycleType": "retail-year",
+                    "previousPeriodCalendarType": "retail-year",
+                    "hour": "00:00+-+23:00",
+                    "separationType": "businessDays",
+                    "download": "true"
+                }
             )
+        )
 
     # Executa o download
     logger.info("Iniciando processo de download")

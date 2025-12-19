@@ -23,6 +23,9 @@ def load():
     for file in files:
         
         ## Nome do arquivo que sera inserido na tabela ##
+        ## Nota: O código funciona tanto com arquivos que tinham PDV no nome (formato antigo)
+        ## quanto com arquivos sem PDV (formato novo). O nome do arquivo é usado apenas
+        ## para identificar registros a serem deletados baseado no campo 'arquivo_origem'
         nome_arquivo = os.path.basename(file)
         
         ## SQL para deletar da tabela baseado no nome do arquivo ##

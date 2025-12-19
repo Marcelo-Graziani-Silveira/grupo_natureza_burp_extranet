@@ -11,12 +11,27 @@ def transform():
     def tratamento(df, file, colunas):
         df.columns = ['tier'] + colunas
         
-        aux = file[20:].split('_')
-        base = aux[0]
-        ciclo = aux[1].replace('.csv', '')
+        # Código comentado: versão antiga que processava arquivos com PDV no nome
+        # Formato antigo: vd_segmentacao_base_{pdv}_{ciclo}-{ano}.xlsx
+        # aux = file[20:].split('_')
+        # base = int(aux[0])  # Era o código do PDV específico como INTEGER (ex: 20022 ou 22628)
+        # ciclo = aux[1].replace('.csv', '')
+        # nome_arquivo = file.replace('xlsx', 'csv')
+        # 
+        # df['base'] = base  # Campo 'base' recebia o código do PDV específico (INTEGER)
+        # df['ciclo'] = ciclo
+        # df['arquivo_origem'] = nome_arquivo
+        
+        # Versão ativa: processamento para arquivos sem PDV no nome
+        # Formato novo: vd_segmentacao_base_{ciclo}-{ano}.xlsx
+        aux = file[20:].replace('.csv', '')  # Remove 'vd_segmentacao_base_' (20 chars) e extensão
+        ciclo = aux  # O ciclo já está no formato correto (ex: '11-2025')
         nome_arquivo = file.replace('xlsx', 'csv')
         
-        df['base'] = base
+        # Para manter compatibilidade com constraint NOT NULL e tipo INTEGER, 'base' recebe 0
+        # (antes era o código do PDV específico como 20022 ou 22628)
+        # Valor 0 indica que não há filtro por PDV específico (todos os PDVs)
+        df['base'] = 0  # Valor numérico padrão indicando que não há filtro por PDV específico
         df['ciclo'] = ciclo
         df['arquivo_origem'] = nome_arquivo
         
