@@ -28,3 +28,6 @@ nav:
   - Cliente MFE: MFE_CLIENT.md
   - Formatos de Resposta: RESPONSE_FORMATS.md
   - Bot Extranet Fidelidade: bot_extranet_fidelidade/index.md
+  - Bot Extranet Omni Quality: bot_extranet_omni_quality/index.md
+  - Bot Extranet Loja Digital: bot_extranet_loja_digital/index.md
+  - Bot Extranet Segmentação Base: bot_extranet_segmentacao_base/index.md
