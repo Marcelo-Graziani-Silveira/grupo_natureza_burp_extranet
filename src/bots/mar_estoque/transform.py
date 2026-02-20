@@ -5,7 +5,6 @@ from utils.transform_utils import normalize_dataframe, convert_dataframe_types
 import pandas as pd
 import zipfile
 import os
-import re
 #from _Modulo_natureza import monitoramento_rpa_post
 from utils.path import setup_download_paths
 
@@ -16,8 +15,8 @@ dicionario_dtype = {
     'categoria': 'str',
     'classe': 'str',
     'fases_produto': 'str',
-    'data_lancamento': 'timestamp',
-    'data_desativacao': 'timestamp',
+    'data_lancamento': 'str',
+    'data_desativacao': 'str',
     'pdv': 'str',
     'estoque_atual': 'int64',
     'estoque_em_transito': 'int64',
@@ -59,23 +58,15 @@ def transform():
     # Lista de palavras-chave para definir a marca OUI
     marca_oui = {"OUI": ['OUI', 'O.U.I']}
 
-    # Definir a marca (a lógica é manter os nomes das abas, excepto quando a descrição cumprir o dic definido em marcas_oui)
     def definir_marca(descricao, aba):
-        # Primeiro verifica se a descrição contém as palavras-chave definidas
+        if not descricao or not isinstance(descricao, str):
+            return aba
         for palavra in marca_oui['OUI']:
-            if palavra.lower() in descricao.lower(): # Verifica se a palavra-chave aparece na descrição
+            if palavra.lower() in descricao.lower():
                 return 'OUI'
-        # Se não for OUI então a marca é nome da aba
             return aba
 
-    # Função para descompactar arquivos ZIP
     def unzip_file(zip_path, extract_to):
-        """
-        Descompacta um arquivo ZIP no diretório especificado.
-        
-        :param zip_path: Caminho do arquivo ZIP.
-        :param extract_to: Diretório onde os arquivos serão extraídos.
-        """
         try:
             with zipfile.ZipFile(zip_path, 'r') as zip_ref:
                 zip_ref.extractall(extract_to)
@@ -85,16 +76,8 @@ def transform():
         except Exception as e:
             print(f"Erro ao descompactar '{zip_path}': {e}")
 
-    # Juntar todos os arquivos CSV em um único e adicionar colunas 'marca' e 'segmento'
     def process_csv_files(base_dirs, output_file, output_file_completo):
-        """
-        Percorre as pastas, lê os arquivos CSV e os junta em um único DataFrame.
-        Adiciona as colunas 'marca' (nome do arquivo) e 'segmento' (nome da pasta).
-        
-        :param base_dirs: Dicionário com as pastas onde os CSVs estão armazenados.
-        :param output_file: Caminho para salvar o CSV consolidado.
-        """
-        all_data = []  # Lista para armazenar os DataFrames
+        all_data = []
 
         for segmento, pasta in base_dirs.items():
             if not os.path.exists(pasta):
@@ -102,40 +85,78 @@ def transform():
                 continue
             
             for arquivo in os.listdir(pasta):
-                if arquivo.endswith(".csv"):  # Garante que só processamos arquivos CSV
+                if arquivo.endswith(".csv"):
                     file_path = os.path.join(pasta, arquivo)
                     
                     try:
-                        # Ler CSV
-                        df = pd.read_csv(file_path)
-                        
-                        # Adicionar colunas 'marca' (nome do arquivo sem extensão) e 'segmento' (pasta)
-                        df["MARCA"] = df['DESCRICAO'].apply(definir_marca, aba= os.path.splitext(arquivo)[0])  # Remove ".csv"
-                        df["SEGMENTO"] = segmento  # Nome da pasta
+                        df = pd.read_csv(file_path, sep=None, engine='python', dtype=str)
 
-                        # Adicionar à lista
+                        df["MARCA"] = df['DESCRICAO'].apply(definir_marca, aba=os.path.splitext(arquivo)[0])
+                        df["SEGMENTO"] = segmento
+
                         all_data.append(df)
                         print(f"Arquivo processado: {arquivo}")
                     
                     except Exception as e:
                         print(f"Erro ao ler {arquivo}: {e}")
 
-        # Concatenar todos os DataFrames em um único
         if all_data:
             final_df = pd.concat(all_data, ignore_index=True)
             final_df_completo = final_df.copy()
-            final_df_completo = final_df_completo.rename(columns={k: v for k, v in mapeamento.items() if v is not None})
+
+            # Preservar LANCAMENTO e DESATIVACAO como listas Python puras ANTES de qualquer operação pandas
+            lancamento_vals = final_df_completo['LANCAMENTO'].tolist() if 'LANCAMENTO' in final_df_completo.columns else None
+            desativacao_vals = final_df_completo['DESATIVACAO'].tolist() if 'DESATIVACAO' in final_df_completo.columns else None
+            def _str_ou_vazio(v):
+                if pd.isna(v) or str(v).strip() in ('', 'nan', 'None'):
+                    return ''
+                return str(v).strip()
+            if lancamento_vals is not None:
+                lancamento_vals = [_str_ou_vazio(v) for v in lancamento_vals]
+            if desativacao_vals is not None:
+                desativacao_vals = [_str_ou_vazio(v) for v in desativacao_vals]
+
+            # Remover LANCAMENTO e DESATIVACAO do DataFrame para que nenhuma operação pandas mexa nelas
+            for col_drop in ['LANCAMENTO', 'DESATIVACAO']:
+                if col_drop in final_df_completo.columns:
+                    final_df_completo = final_df_completo.drop(columns=[col_drop])
+
+            final_df_completo = final_df_completo.rename(columns={k: v for k, v in mapeamento.items() if v is not None and k not in ('LANCAMENTO', 'DESATIVACAO')})
             final_df_completo = normalize_dataframe(final_df_completo)
-            final_df_completo = convert_dataframe_types(final_df_completo, dicionario_dtype)
+            dtype_sem_datas = {k: v for k, v in dicionario_dtype.items() if k not in ('data_lancamento', 'data_desativacao')}
+            final_df_completo = convert_dataframe_types(final_df_completo, dtype_sem_datas)
+
+            # Reinserir data_lancamento e data_desativacao com os valores originais do CSV (YYYYMM)
+            if lancamento_vals is not None:
+                final_df_completo['data_lancamento'] = lancamento_vals
+            if desativacao_vals is not None:
+                final_df_completo['data_desativacao'] = desativacao_vals
+
             final_df_completo['dt_carga'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             base_name = os.path.basename(output_file_completo)
             final_df_completo['arquivo_origem'] = base_name
-            final_df = final_df[['SKU', 'SKU_PARA', 'DESCRICAO', 'CATEGORIA', 'CLASSE', 'FASES PRODUTO', 'LANCAMENTO', 'DESATIVACAO', 'MARCA', 'SEGMENTO']]
+
+            # Mesmo tratamento para final_df (tratado): preservar valores originais
+            lancamento_vals_df = final_df['LANCAMENTO'].tolist() if 'LANCAMENTO' in final_df.columns else None
+            desativacao_vals_df = final_df['DESATIVACAO'].tolist() if 'DESATIVACAO' in final_df.columns else None
+            if lancamento_vals_df is not None:
+                lancamento_vals_df = [_str_ou_vazio(v) for v in lancamento_vals_df]
+            if desativacao_vals_df is not None:
+                desativacao_vals_df = [_str_ou_vazio(v) for v in desativacao_vals_df]
+
+            final_df = final_df[['SKU', 'SKU_PARA', 'DESCRICAO', 'CATEGORIA', 'CLASSE', 'FASES PRODUTO', 'MARCA', 'SEGMENTO']]
             final_df = final_df.drop_duplicates(subset=["SKU"])
-            final_df['SKU_PARA'] = final_df['SKU_PARA'].str.replace('-', '')  # Remover espaços em branco
+            final_df['SKU_PARA'] = final_df['SKU_PARA'].str.replace('-', '')
             final_df.columns = final_df.columns.str.lower().str.replace(' ', '_')
             final_df = normalize_dataframe(final_df)
             final_df['dt_carga'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+            # Reinserir lancamento e desativacao com os valores originais do CSV
+            if lancamento_vals_df is not None:
+                final_df['lancamento'] = [lancamento_vals_df[i] for i in final_df.index]
+            if desativacao_vals_df is not None:
+                final_df['desativacao'] = [desativacao_vals_df[i] for i in final_df.index]
+
             final_df.to_csv(output_file, sep=';', index=False, encoding='utf-8')
             final_df_completo.to_csv(output_file_completo, sep=';', index=False, encoding='utf-8')
             print(f"Arquivo consolidado salvo em: {output_file}")
@@ -148,9 +169,7 @@ def transform():
     path = setup_download_paths(subdirname='mar_estoque', extradirs=['tratado_loja', 'tratado_vd', 'tratado_completo'])
 
     # Arquivos para tratar
-    Arquivos_zip= list_file(path['rawdata'])
-
-    # Descompactando arquivo zip
+    Arquivos_zip = list_file(path['rawdata'])
 
     # Loop para descompactar os arquivos ZIP no diretório correto
     for Arquivo in Arquivos_zip:
