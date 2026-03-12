@@ -58,23 +58,23 @@ ciclos_dict = {
     '202515': {'ini': '2025-10-13', 'fim': '2025-11-02'},
     '202516': {'ini': '2025-11-03', 'fim': '2025-11-30'},
     '202517': {'ini': '2025-12-01', 'fim': '2025-12-25'},
-    # [cite_start]Ciclos de 2026 adicionados [cite: 2]
-    '202601': {'ini': '2025-12-26', 'fim': '2026-01-18'},
-    '202602': {'ini': '2026-01-19', 'fim': '2026-02-08'},
-    '202603': {'ini': '2026-02-09', 'fim': '2026-03-01'},
-    '202604': {'ini': '2026-03-02', 'fim': '2026-03-22'},
-    '202605': {'ini': '2026-03-23', 'fim': '2026-04-12'},
-    '202606': {'ini': '2026-04-13', 'fim': '2026-05-10'},
-    '202607': {'ini': '2026-05-11', 'fim': '2026-05-24'},
-    '202608': {'ini': '2026-05-25', 'fim': '2026-06-14'},
-    '202609': {'ini': '2026-06-15', 'fim': '2026-06-28'},
-    '202610': {'ini': '2026-06-29', 'fim': '2026-07-19'},
-    '202611': {'ini': '2026-07-20', 'fim': '2026-08-09'},
-    '202612': {'ini': '2026-08-10', 'fim': '2026-08-30'},
-    '202613': {'ini': '2026-08-31', 'fim': '2026-09-20'},
-    '202614': {'ini': '2026-09-21', 'fim': '2026-10-12'},
-    '202615': {'ini': '2026-10-13', 'fim': '2026-11-01'},
-    '202616': {'ini': '2026-11-02', 'fim': '2026-11-29'},
+    # Ciclos de 2026 adicionados
+    '202601': {'ini': '2025-12-26', 'fim': '2026-01-19'},
+    '202602': {'ini': '2026-01-20', 'fim': '2026-02-09'},
+    '202603': {'ini': '2026-02-10', 'fim': '2026-03-02'},
+    '202604': {'ini': '2026-03-03', 'fim': '2026-03-23'}, 
+    '202605': {'ini': '2026-03-24', 'fim': '2026-04-13'},
+    '202606': {'ini': '2026-04-14', 'fim': '2026-05-11'},
+    '202607': {'ini': '2026-05-12', 'fim': '2026-05-25'},
+    '202608': {'ini': '2026-05-26', 'fim': '2026-06-15'},
+    '202609': {'ini': '2026-06-17', 'fim': '2026-06-29'},
+    '202610': {'ini': '2026-06-30', 'fim': '2026-07-20'},
+    '202611': {'ini': '2026-07-21', 'fim': '2026-08-10'},
+    '202612': {'ini': '2026-08-11', 'fim': '2026-08-31'},
+    '202613': {'ini': '2026-09-01', 'fim': '2026-09-21'},
+    '202614': {'ini': '2026-09-22', 'fim': '2026-10-13'},
+    '202615': {'ini': '2026-10-14', 'fim': '2026-11-02'},
+    '202616': {'ini': '2026-11-03', 'fim': '2026-11-29'},
     '202617': {'ini': '2026-11-30', 'fim': '2026-12-25'},
 }
 
@@ -130,23 +130,23 @@ ciclos_list = [
     ['202515', yyyymmdd_to_dt('2025-10-13'), yyyymmdd_to_dt('2025-11-02')],
     ['202516', yyyymmdd_to_dt('2025-11-03'), yyyymmdd_to_dt('2025-11-30')],
     ['202517', yyyymmdd_to_dt('2025-12-01'), yyyymmdd_to_dt('2025-12-25')],
-    # [cite_start]Ciclos de 2026 adicionados [cite: 2]
-    ['202601', yyyymmdd_to_dt('2025-12-26'), yyyymmdd_to_dt('2026-01-18')],
-    ['202602', yyyymmdd_to_dt('2026-01-19'), yyyymmdd_to_dt('2026-02-08')],
-    ['202603', yyyymmdd_to_dt('2026-02-09'), yyyymmdd_to_dt('2026-03-01')],
-    ['202604', yyyymmdd_to_dt('2026-03-02'), yyyymmdd_to_dt('2026-03-22')],
-    ['202605', yyyymmdd_to_dt('2026-03-23'), yyyymmdd_to_dt('2026-04-12')],
-    ['202606', yyyymmdd_to_dt('2026-04-13'), yyyymmdd_to_dt('2026-05-10')],
-    ['202607', yyyymmdd_to_dt('2026-05-11'), yyyymmdd_to_dt('2026-05-24')],
-    ['202608', yyyymmdd_to_dt('2026-05-25'), yyyymmdd_to_dt('2026-06-14')],
-    ['202609', yyyymmdd_to_dt('2026-06-15'), yyyymmdd_to_dt('2026-06-28')],
-    ['202610', yyyymmdd_to_dt('2026-06-29'), yyyymmdd_to_dt('2026-07-19')],
-    ['202611', yyyymmdd_to_dt('2026-07-20'), yyyymmdd_to_dt('2026-08-09')],
-    ['202612', yyyymmdd_to_dt('2026-08-10'), yyyymmdd_to_dt('2026-08-30')],
-    ['202613', yyyymmdd_to_dt('2026-08-31'), yyyymmdd_to_dt('2026-09-20')],
-    ['202614', yyyymmdd_to_dt('2026-09-21'), yyyymmdd_to_dt('2026-10-12')],
-    ['202615', yyyymmdd_to_dt('2026-10-13'), yyyymmdd_to_dt('2026-11-01')],
-    ['202616', yyyymmdd_to_dt('2026-11-02'), yyyymmdd_to_dt('2026-11-29')],
+    # Ciclos de 2026 adicionados
+    ['202601', yyyymmdd_to_dt('2025-12-26'), yyyymmdd_to_dt('2026-01-19')],
+    ['202602', yyyymmdd_to_dt('2026-01-20'), yyyymmdd_to_dt('2026-02-09')],
+    ['202603', yyyymmdd_to_dt('2026-02-10'), yyyymmdd_to_dt('2026-03-02')],
+    ['202604', yyyymmdd_to_dt('2026-03-03'), yyyymmdd_to_dt('2026-03-23')],
+    ['202605', yyyymmdd_to_dt('2026-03-24'), yyyymmdd_to_dt('2026-04-13')],
+    ['202606', yyyymmdd_to_dt('2026-04-14'), yyyymmdd_to_dt('2026-05-11')],
+    ['202607', yyyymmdd_to_dt('2026-05-12'), yyyymmdd_to_dt('2026-05-25')],
+    ['202608', yyyymmdd_to_dt('2026-05-26'), yyyymmdd_to_dt('2026-06-15')],
+    ['202609', yyyymmdd_to_dt('2026-06-16'), yyyymmdd_to_dt('2026-06-29')],
+    ['202610', yyyymmdd_to_dt('2026-06-30'), yyyymmdd_to_dt('2026-07-20')],
+    ['202611', yyyymmdd_to_dt('2026-07-21'), yyyymmdd_to_dt('2026-08-10')],
+    ['202612', yyyymmdd_to_dt('2026-08-11'), yyyymmdd_to_dt('2026-08-31')],
+    ['202613', yyyymmdd_to_dt('2026-09-01'), yyyymmdd_to_dt('2026-09-21')],
+    ['202614', yyyymmdd_to_dt('2026-09-22'), yyyymmdd_to_dt('2026-10-13')],
+    ['202615', yyyymmdd_to_dt('2026-10-14'), yyyymmdd_to_dt('2026-11-02')],
+    ['202616', yyyymmdd_to_dt('2026-11-03'), yyyymmdd_to_dt('2026-11-30')],
     ['202617', yyyymmdd_to_dt('2026-11-30'), yyyymmdd_to_dt('2026-12-25')],
 ]
 
@@ -179,7 +179,18 @@ def captacao_extendida(dia: datetime = datetime.today()-timedelta(days=1)) -> Li
     """
     data_1 = dia - timedelta(days=12)
     data_2 = dia
-    return list(set([get_ciclo_from_dt(data_1), get_ciclo_from_dt(data_2)]))
+    
+    # Busca os ciclos
+    c1 = get_ciclo_from_dt(data_1)
+    c2 = get_ciclo_from_dt(data_2)
+    
+    # Cria o set para remover duplicatas
+    ciclos = {c1, c2}
+    
+    # CORREÇÃO: Remove string vazia caso exista
+    ciclos.discard("")
+    
+    return list(ciclos)
 
 
 def get_year_from_ciclo(ciclo: str) -> str:
