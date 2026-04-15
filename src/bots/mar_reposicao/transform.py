@@ -80,7 +80,7 @@ mapeamento = {
     'Carteira Bloqueada Para Novos Pedidos': 'carteira_bloqueada',
     'Planograma': 'planograma',
     'Quantidade por caixa': 'quantidade_por_caixa',
-    'Preço Sell In': 'preco_sell_in',
+    'Preço tabela': 'preco_sell_in',
     'Quantidade': 'quantidade',
     'Item analisado': 'item_analisado'
 }
