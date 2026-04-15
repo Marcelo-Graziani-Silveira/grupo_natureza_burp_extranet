@@ -6,180 +6,173 @@ Os dados são processados em duas abas: CONSULTOR e PDV, gerando CSVs separados.
 
 Como usar:
     python -m bots.extranet_fidelidade.transform
+    python -m bots.extranet_fidelidade.transform --data-inicio YYYY-MM-DD --data-fim YYYY-MM-DD
 """
 
-from utils.file_interactions import list_file_today
+import argparse
+import os
+import re
+import sys
+import warnings
+from datetime import datetime
+
+import pandas as pd
+
 from utils.path import setup_download_paths
 from utils.transform_utils import normalize_dataframe, convert_dataframe_types
 from utils.logger import setup_logger
-import pandas as pd
-import os
-import re
-from datetime import datetime
-import warnings
 
-# Suprimir warnings desnecessários
+from bots.extranet_fidelidade.run_context import (
+    add_fidelidade_date_args,
+    list_rawdata_xlsx_for_range,
+    resolve_date_range_cli,
+)
+
 warnings.filterwarnings("ignore")
 
 logger = setup_logger(__name__)
 
+
 def extranet_fidelidade_transform():
-    """
-    Transforma dados de fidelidade da extranet do Grupo Boticário.
-    Processa duas abas: CONSULTOR e PDV.
-    """
-    
+    parser = argparse.ArgumentParser(
+        description="Transformação extranet_fidelidade (rawdata -> tratado_consultor / tratado_pdv)",
+    )
+    add_fidelidade_date_args(parser)
+    args = parser.parse_args()
+
     try:
-        logger.info("Iniciando transformação de dados: extranet_fidelidade")
-        
-        # Configurar caminhos de download com pastas separadas
-        path = setup_download_paths(
-            subdirname='extranet_fidelidade',
-            extradirs=['tratado_consultor', 'tratado_pdv']
-        )
-        
-        # Arquivos para tratar - pegar todos os arquivos de hoje
-        todos_arquivos = list_file_today(path['rawdata'])
-        
-        if not todos_arquivos:
-            logger.warning("Nenhum arquivo encontrado para processar hoje")
-            return
-            
-        logger.info(f"Encontrados {len(todos_arquivos)} arquivos para processar")
+        start_date_str, end_date_str = resolve_date_range_cli(args)
+    except ValueError as e:
+        logger.error("%s", e)
+        sys.exit(1)
 
-        # Dicionário de tipos para PDV
-        dicionario_dtype_pdv = {
-            'data': 'timestamp',
-            'pdv': 'str',
-            'boletos_fidelidade_resgate': 'int64',
-            'boletos_fidelidade': 'int64',
-            'arquivo_origem': 'str',
-            'dt_carga': 'timestamp'
-        }
+    logger.info(
+        "Iniciando transformação: extranet_fidelidade (%s a %s)",
+        start_date_str,
+        end_date_str,
+    )
 
-        mapeamento_pdv = {
-            'Unnamed: 0_level_0_CP/PDV/CONSULTOR': 'pdv',
-            'QTD. DE BOLETO FIDELIDADE COM RESGATE_PERÍODO ATUAL': 'boletos_fidelidade_resgate',
-            'QTD. DE BOLETO FIDELIDADE_PERÍODO ATUAL': 'boletos_fidelidade',
-        }
+    path = setup_download_paths(
+        subdirname="extranet_fidelidade",
+        extradirs=["tratado_consultor", "tratado_pdv"],
+    )
 
-        # Dicionário de tipos para CONSULTOR
-        dicionario_dtype_consultor = {
-            'data': 'timestamp',
-            'consultor': 'str',
-            'boletos_fidelidade_resgate': 'int64',
-            'boletos_fidelidade': 'int64',
-            'arquivo_origem': 'str',
-            'dt_carga': 'timestamp'
-        }
+    todos_arquivos = list_rawdata_xlsx_for_range(str(path["rawdata"]), start_date_str, end_date_str)
 
-        mapeamento_consultor = {
-            'Unnamed: 0_level_0_CP/PDV/CONSULTOR': 'consultor',
-            'QTD. DE BOLETO FIDELIDADE COM RESGATE_PERÍODO ATUAL': 'boletos_fidelidade_resgate',
-            'QTD. DE BOLETO FIDELIDADE_PERÍODO ATUAL': 'boletos_fidelidade',
-            'QTD DE BOLETO FIDELIDADE COM RESGATE_PERÍODO ATUAL': 'boletos_fidelidade_resgate',
-            'QTD DE BOLETO FIDELIDADE_PERÍODO ATUAL': 'boletos_fidelidade',
-            'EVOLUÇÃO % BOLETO COM RESGATE_Unnamed: 0_level_1': 'consultor'
-        }
+    if not todos_arquivos:
+        logger.warning("Nenhum arquivo xlsx no intervalo em %s", path["rawdata"])
+        return
 
-        # Processar cada arquivo
-        for file in todos_arquivos:
-            try:
-                logger.info(f"Processando arquivo: {os.path.basename(file)}")
-                
-                nome = os.path.basename(file)
-                
-                # Extrair data do arquivo de filtros
-                df_filtros = pd.read_excel(file, sheet_name='FILTROS')
-                match = re.search(r'\d{2}/\d{2}/\d{4}', df_filtros['SELEÇÃO'][1])
-                
-                if not match:
-                    logger.warning(f"Data não encontrada nos filtros do arquivo: {file}")
-                    continue
-                
-                primeira_data = match.group(0)
-                data_formatada = datetime.strptime(primeira_data, "%d/%m/%Y").strftime("%Y-%m-%d")
-                dt_carga = datetime.now()
-                
-                # ===== PROCESSAR ABA CONSULTOR =====
-                try:
-                    logger.info(f"  Processando aba CONSULTOR")
-                    df = pd.read_excel(file, sheet_name='CONSULTOR', skiprows=[2], header=[0, 1])
-                    
-                    # Flatten multiindex columns
-                    df.columns = ['_'.join([str(c1), str(c2)]).strip() for c1, c2 in df.columns]
-                    
-                    # Renomear colunas
-                    df = df.rename(columns={k: v for k, v in mapeamento_consultor.items() if v is not None})
-                    
-                    # Adicionar metadados
-                    df['data'] = data_formatada
-                    df['arquivo_origem'] = nome
-                    df['dt_carga'] = dt_carga
-                    
-                    # Selecionar apenas colunas definidas
-                    colunas_existentes = [col for col in dicionario_dtype_consultor.keys() if col in df.columns]
-                    df = df[colunas_existentes]
-                    
-                    # Normalizar e converter tipos
-                    df_tratado = normalize_dataframe(df)
-                    df_tratado = convert_dataframe_types(df_tratado, dicionario_dtype_consultor)
-                    
-                    # Salvar em CSV
-                    csv_name = nome.replace(".xlsx", ".csv")
-                    caminho_saida = os.path.join(path['tratado_consultor'], f"{csv_name}")
-                    df_tratado.to_csv(caminho_saida, sep=';', index=False, encoding='utf-8')
-                    
-                    logger.info(f"    ✅ CONSULTOR processado com sucesso")
-                    
-                except Exception as e:
-                    logger.error(f"    ❌ Erro ao processar aba CONSULTOR: {str(e)}")
-                    continue
-                
-                # ===== PROCESSAR ABA PDV =====
-                try:
-                    logger.info(f"  Processando aba PDV")
-                    df = pd.read_excel(file, sheet_name='PDV', skiprows=[2], header=[0, 1])
-                    
-                    # Flatten multiindex columns
-                    df.columns = ['_'.join([str(c1), str(c2)]).strip() for c1, c2 in df.columns]
-                    
-                    # Renomear colunas
-                    df = df.rename(columns={k: v for k, v in mapeamento_pdv.items() if v is not None})
-                    
-                    # Adicionar metadados
-                    df['data'] = data_formatada
-                    df['arquivo_origem'] = nome
-                    df['dt_carga'] = dt_carga
-                    
-                    # Selecionar apenas colunas definidas
-                    colunas_existentes = [col for col in dicionario_dtype_pdv.keys() if col in df.columns]
-                    df = df[colunas_existentes]
-                    
-                    # Normalizar e converter tipos
-                    df_tratado = normalize_dataframe(df)
-                    df_tratado = convert_dataframe_types(df_tratado, dicionario_dtype_pdv)
-                    
-                    # Salvar em CSV
-                    csv_name = nome.replace(".xlsx", ".csv")
-                    caminho_saida = os.path.join(path['tratado_pdv'], f"{csv_name}")
-                    df_tratado.to_csv(caminho_saida, sep=';', index=False, encoding='utf-8')
-                    
-                    logger.info(f"    ✅ PDV processado com sucesso")
-                    
-                except Exception as e:
-                    logger.error(f"    ❌ Erro ao processar aba PDV: {str(e)}")
-                    continue
-                
-            except Exception as e:
-                logger.error(f"Erro ao processar arquivo {file}: {str(e)}")
+    logger.info("Encontrados %s arquivos para processar", len(todos_arquivos))
+
+    dicionario_dtype_pdv = {
+        "data": "timestamp",
+        "pdv": "str",
+        "boletos_fidelidade_resgate": "int64",
+        "boletos_fidelidade": "int64",
+        "arquivo_origem": "str",
+        "dt_carga": "timestamp",
+    }
+
+    mapeamento_pdv = {
+        "Unnamed: 0_level_0_CP/PDV/CONSULTOR": "pdv",
+        "QTD. DE BOLETO FIDELIDADE COM RESGATE_PERÍODO ATUAL": "boletos_fidelidade_resgate",
+        "QTD. DE BOLETO FIDELIDADE_PERÍODO ATUAL": "boletos_fidelidade",
+    }
+
+    dicionario_dtype_consultor = {
+        "data": "timestamp",
+        "consultor": "str",
+        "boletos_fidelidade_resgate": "int64",
+        "boletos_fidelidade": "int64",
+        "arquivo_origem": "str",
+        "dt_carga": "timestamp",
+    }
+
+    mapeamento_consultor = {
+        "Unnamed: 0_level_0_CP/PDV/CONSULTOR": "consultor",
+        "QTD. DE BOLETO FIDELIDADE COM RESGATE_PERÍODO ATUAL": "boletos_fidelidade_resgate",
+        "QTD. DE BOLETO FIDELIDADE_PERÍODO ATUAL": "boletos_fidelidade",
+        "QTD DE BOLETO FIDELIDADE COM RESGATE_PERÍODO ATUAL": "boletos_fidelidade_resgate",
+        "QTD DE BOLETO FIDELIDADE_PERÍODO ATUAL": "boletos_fidelidade",
+        "EVOLUÇÃO % BOLETO COM RESGATE_Unnamed: 0_level_1": "consultor",
+    }
+
+    for file in todos_arquivos:
+        try:
+            logger.info("Processando arquivo: %s", os.path.basename(file))
+
+            nome = os.path.basename(file)
+
+            df_filtros = pd.read_excel(file, sheet_name="FILTROS")
+            match = re.search(r"\d{2}/\d{2}/\d{4}", df_filtros["SELEÇÃO"][1])
+
+            if not match:
+                logger.warning("Data não encontrada nos filtros do arquivo: %s", file)
                 continue
-        
-        logger.info("Transformação concluída com sucesso")
-        
-    except Exception as e:
-        logger.error(f"Erro geral na transformação: {str(e)}")
-        raise
+
+            primeira_data = match.group(0)
+            data_formatada = datetime.strptime(primeira_data, "%d/%m/%Y").strftime("%Y-%m-%d")
+            dt_carga = datetime.now()
+
+            try:
+                logger.info("  Processando aba CONSULTOR")
+                df = pd.read_excel(file, sheet_name="CONSULTOR", skiprows=[2], header=[0, 1])
+                df.columns = ["_".join([str(c1), str(c2)]).strip() for c1, c2 in df.columns]
+                df = df.rename(columns={k: v for k, v in mapeamento_consultor.items() if v is not None})
+
+                df["data"] = data_formatada
+                df["arquivo_origem"] = nome
+                df["dt_carga"] = dt_carga
+
+                colunas_existentes = [col for col in dicionario_dtype_consultor.keys() if col in df.columns]
+                df = df[colunas_existentes]
+
+                df_tratado = normalize_dataframe(df)
+                df_tratado = convert_dataframe_types(df_tratado, dicionario_dtype_consultor)
+
+                csv_name = nome.replace(".xlsx", ".csv")
+                caminho_saida = os.path.join(path["tratado_consultor"], csv_name)
+                df_tratado.to_csv(caminho_saida, sep=";", index=False, encoding="utf-8")
+
+                logger.info("    ✅ CONSULTOR processado com sucesso")
+
+            except Exception as e:
+                logger.error("    ❌ Erro ao processar aba CONSULTOR: %s", e)
+                continue
+
+            try:
+                logger.info("  Processando aba PDV")
+                df = pd.read_excel(file, sheet_name="PDV", skiprows=[2], header=[0, 1])
+                df.columns = ["_".join([str(c1), str(c2)]).strip() for c1, c2 in df.columns]
+                df = df.rename(columns={k: v for k, v in mapeamento_pdv.items() if v is not None})
+
+                df["data"] = data_formatada
+                df["arquivo_origem"] = nome
+                df["dt_carga"] = dt_carga
+
+                colunas_existentes = [col for col in dicionario_dtype_pdv.keys() if col in df.columns]
+                df = df[colunas_existentes]
+
+                df_tratado = normalize_dataframe(df)
+                df_tratado = convert_dataframe_types(df_tratado, dicionario_dtype_pdv)
+
+                csv_name = nome.replace(".xlsx", ".csv")
+                caminho_saida = os.path.join(path["tratado_pdv"], csv_name)
+                df_tratado.to_csv(caminho_saida, sep=";", index=False, encoding="utf-8")
+
+                logger.info("    ✅ PDV processado com sucesso")
+
+            except Exception as e:
+                logger.error("    ❌ Erro ao processar aba PDV: %s", e)
+                continue
+
+        except Exception as e:
+            logger.error("Erro ao processar arquivo %s: %s", file, e)
+            continue
+
+    logger.info("Transformação concluída com sucesso")
+
 
 if __name__ == "__main__":
     extranet_fidelidade_transform()

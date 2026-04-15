@@ -1,94 +1,72 @@
 """
 Extrator de dados da Extranet Venda Direta Segmentação Base
 
-Este script realiza a extração de dados de monitoramento de base por PDV da extranet do Grupo Boticário.
-Os dados são extraídos para ciclos específicos e salvos em arquivos Excel.
+Ciclos e intervalos de datas dos filtros da API: prioridade rawdata.ciclos (ciclos_db),
+com fallback para utils.ciclos.ciclos_dict.
 
 Modos de uso:
-    Padrão (sem argumentos): Extrai dados do ciclo correspondente à data de ontem
-    Com data específica: Extrai dados do ciclo correspondente à data informada
-    Com ciclo específico: Extrai dados diretamente para o ciclo informado
+    Padrão (sem argumentos): Extrai dados do ciclo correspondente à data de ontem (d-1)
+    --dia: data de referência YYYY-MM-DD (regra data-12 + data, igual ao padrão)
+    --ciclo: ciclo direto YYYYMM
+    --data-inicio + --data-fim: união de ciclos de cada dia no intervalo (reprocessamento)
 
 Exemplos:
-    python -m bots.monitoramento_base.extract  # Extrai dados do ciclo de ontem
-    python -m bots.monitoramento_base.extract --dia 2025-08-25  # Extrai dados do ciclo correspondente a 25/08/2025
-    python -m bots.monitoramento_base.extract --ciclo 202511  # Extrai dados diretamente do ciclo 202511
-
-Parâmetros da requisição API (exemplo):
-    orderBy: pdv
-    order: DESC
-    aggregation: pdv
-    years: 2025
-    startCurrentCycle: 202511
-    endCurrentCycle: 202511
-    startPreviousCycle: 202411
-    endPreviousCycle: 202411
-    startCurrentDate: 2025-07-21
-    endCurrentDate: 2025-08-10
-    startPreviousDate: 2024-07-22
-    endPreviousDate: 2024-08-11
+    python -m bots.monitoramento_base.extract
+    python -m bots.monitoramento_base.extract --dia 2025-08-25
+    python -m bots.monitoramento_base.extract --ciclo 202511
+    python -m bots.monitoramento_base.extract --data-inicio 2026-01-01 --data-fim 2026-01-15
 """
 
 import argparse
-from extranet.endpoints import Endpoint
-from extranet.downloader import download
-from utils.ciclos import captacao_extendida, get_cycle_number, get_previous_cycle, yyyymmdd_to_dt, ciclos_dict, get_year_from_ciclo
-from utils.logger import setup_logger
 import sys
 
-# Configuração do logger
+from extranet.endpoints import Endpoint
+from extranet.downloader import download
+from utils.ciclos import get_cycle_number, get_year_from_ciclo, get_previous_cycle
+from utils.logger import setup_logger
+
+from bots.monitoramento_base.run_context import (
+    add_pipeline_date_args,
+    resolve_ciclos_api,
+    get_datas_para_endpoint,
+    previous_cycle_dates_for_params,
+)
+
 logger = setup_logger(__name__)
 
+
 def main():
-    """
-    Função principal que orquestra a extração de dados da extranet.
-
-    Processa argumentos de linha de comando, determina os ciclos alvo
-    e executa o download dos dados através da API.
-    """
-    # Parse dos argumentos de linha de comando
     parser = argparse.ArgumentParser(
-        description='Extrator de dados de monitoramento de base por PDV',
-        epilog='Exemplos de uso:\n'
-               '  python -m bots.monitoramento_base.extract\n'
-               '  python -m bots.monitoramento_base.extract --dia 2025-08-25\n'
-               '  python -m bots.monitoramento_base.extract --ciclo 202511',
-        formatter_class=argparse.RawTextHelpFormatter
+        description="Extrator de dados de monitoramento de base por PDV",
+        formatter_class=argparse.RawTextHelpFormatter,
     )
-    parser.add_argument('--dia', type=str, help='Data em formato YYYY-MM-DD')
-    parser.add_argument('--ciclo', type=str, help='Ciclo em formato YYYYXX (ex: 202511)')
-
+    add_pipeline_date_args(parser)
     args = parser.parse_args()
 
-    # Log do início do processo
     logger.info("Iniciando extração de dados de monitoramento de base")
 
-    # Determina a fonte dos ciclos com base nos argumentos
-    if args.dia:
-        logger.info(f"Modo de operação: data específica ({args.dia})")
-        ciclos = captacao_extendida(yyyymmdd_to_dt(args.dia))
-        logger.info(f"Ciclos identificados para a data: {ciclos}")
-    elif args.ciclo:
-        logger.info(f"Modo de operação: ciclo específico ({args.ciclo})")
-        ciclos = [args.ciclo]
-        logger.info(f"Ciclo selecionado: {ciclos}")
-    else:
-        # Padrão: ontem
-        logger.info("Modo de operação: padrão (data de ontem)")
-        ciclos = captacao_extendida()
-        logger.info(f"Ciclos identificados para ontem: {ciclos}")
+    try:
+        ciclos = resolve_ciclos_api(args)
+    except ValueError as e:
+        logger.error(str(e))
+        sys.exit(1)
 
-    # Verifica se há ciclos válidos
     if not ciclos:
         logger.error("Nenhum ciclo válido encontrado. Verifique os parâmetros informados.")
         sys.exit(1)
 
-    # Prepara os endpoints para download
-    logger.info(f"Preparando {len(ciclos)} endpoint(s) para download")
+    logger.info(f"Ciclos selecionados: {ciclos}")
 
     endpoints = []
     for ciclo in ciclos:
         logger.info(f"Configurando endpoint para o ciclo {ciclo}")
+        try:
+            start_cur, end_cur = get_datas_para_endpoint(ciclo)
+            start_prev, end_prev = previous_cycle_dates_for_params(ciclo)
+        except KeyError as e:
+            logger.error(str(e))
+            sys.exit(1)
+
         endpoints.append(
             Endpoint(
                 label="monitoramento_base",
@@ -107,21 +85,20 @@ def main():
                     "endCurrentCycle": ciclo,
                     "startPreviousCycle": get_previous_cycle(ciclo),
                     "endPreviousCycle": get_previous_cycle(ciclo),
-                    "startCurrentDate": ciclos_dict[ciclo]['ini'],
-                    "endCurrentDate": ciclos_dict[ciclo]['fim'],
-                    "startPreviousDate": ciclos_dict[get_previous_cycle(ciclo)]['ini'],
-                    "endPreviousDate": ciclos_dict[get_previous_cycle(ciclo)]['fim'],
+                    "startCurrentDate": start_cur,
+                    "endCurrentDate": end_cur,
+                    "startPreviousDate": start_prev,
+                    "endPreviousDate": end_prev,
                     "calendarType": "cycle",
                     "previousPeriodCycleType": "retail-year",
                     "previousPeriodCalendarType": "retail-year",
                     "hour": "00:00+-+23:00",
                     "separationType": "businessDays",
-                    "download": "true"
-                }
+                    "download": "true",
+                },
             )
         )
 
-    # Executa o download
     logger.info("Iniciando processo de download")
     try:
         download(endpoints)
@@ -129,6 +106,7 @@ def main():
     except Exception as e:
         logger.error(f"Erro durante o download: {str(e)}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

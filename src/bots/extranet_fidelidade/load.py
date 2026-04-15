@@ -3,173 +3,153 @@ Carregador de dados do Programa de Fidelidade para o banco de dados
 
 Como usar:
     python -m bots.extranet_fidelidade.load
+    python -m bots.extranet_fidelidade.load --data-inicio YYYY-MM-DD --data-fim YYYY-MM-DD
 """
 
-from utils.file_interactions import list_file_today
-from utils.path import setup_download_paths
-from utils.path import get_creds_from_json
-from utils.logger import setup_logger
-import psycopg2
+import argparse
 import os
+import sys
 from datetime import datetime
+
+import psycopg2
+
+from utils.path import get_creds_from_json, setup_download_paths
+from utils.logger import setup_logger
+
+from bots.extranet_fidelidade.run_context import (
+    add_fidelidade_date_args,
+    list_tratado_csv_for_range,
+    resolve_date_range_cli,
+)
 
 logger = setup_logger(__name__)
 
+NOME_TABELA_PDV = "extranet_gi_boletos_fidelidade"
+NOME_TABELA_CONSULTOR = "extranet_gi_boletos_fidelidade_consultor"
+
+
 def load():
-    """
-    Carrega dados de fidelidade (PDV e CONSULTOR) no banco de dados.
-    Processa dois arquivos em duas tabelas diferentes.
-    """
-    
-    # Conectando no banco
-    params = get_creds_from_json(credfile='connectioneverest.json')
+    parser = argparse.ArgumentParser(
+        description="Carga extranet_fidelidade (CSV tratado -> banco)",
+    )
+    add_fidelidade_date_args(parser)
+    args = parser.parse_args()
+
+    try:
+        start_date_str, end_date_str = resolve_date_range_cli(args)
+    except ValueError as e:
+        logger.error("%s", e)
+        sys.exit(1)
+
+    params = get_creds_from_json(credfile="connectioneverest.json")
     conn = psycopg2.connect(**params)
     conn.autocommit = True
     cursor = conn.cursor()
 
-    # Setando caminho com os arquivos nao tratados e tratados
     path = setup_download_paths(
-        subdirname='extranet_fidelidade',
-        extradirs=['tratado_consultor', 'tratado_pdv']
+        subdirname="extranet_fidelidade",
+        extradirs=["tratado_consultor", "tratado_pdv"],
     )
 
-    # Data/hora atual do carregamento
+    files_pdv = list_tratado_csv_for_range(str(path["tratado_pdv"]), start_date_str, end_date_str)
+    files_consultor = list_tratado_csv_for_range(str(path["tratado_consultor"]), start_date_str, end_date_str)
+
     dt_carga_agora = datetime.now()
 
     logger.info("===== INICIANDO CARREGAMENTO =====")
+    logger.info(
+        "Intervalo %s a %s — PDV: %s arquivo(s), CONSULTOR: %s arquivo(s)",
+        start_date_str,
+        end_date_str,
+        len(files_pdv),
+        len(files_consultor),
+    )
 
-    # ===== CARREGAMENTO PDV =====
     logger.info("\n>>> Processando tabela: BOLETOS FIDELIDADE (PDV)")
-    
+
     try:
-        # Listando arquivos tratados para serem inseridos no banco
-        files_pdv = list_file_today(path['tratado_pdv'])
-        
-        logger.info(f"Arquivos PDV encontrados: {len(files_pdv)}")
-        for f in files_pdv:
-            logger.info(f"  - {os.path.basename(f)}")
-
-        # Nome da tabela onde os dados serão inseridos
-        nome_tabela_pdv = 'extranet_gi_boletos_fidelidade'
-
         for file in files_pdv:
-            
-            # Nome do arquivo que sera inserido na tabela
             nome_arquivo = os.path.basename(file)
             nome_arquivo_xlsx = nome_arquivo.replace(".csv", ".xlsx")
-            
-            logger.info(f"  Processando arquivo: {nome_arquivo}")
-            
-            # SQL para deletar da tabela baseado no nome do arquivo
-            sql_delete = f"DELETE FROM {nome_tabela_pdv} WHERE arquivo_origem = '{nome_arquivo_xlsx}'"
-            
-            # Executando delete
-            cursor.execute(sql_delete)
-            linhas_deletadas = cursor.rowcount
-            logger.info(f"    Linhas deletadas: {linhas_deletadas}")
-            
-            # Lendo header do csv para pegar nome colunas
-            with open(file, 'r', encoding='utf-8') as f:
+
+            logger.info("  Processando arquivo: %s", nome_arquivo)
+
+            sql_delete = f"DELETE FROM {NOME_TABELA_PDV} WHERE arquivo_origem = %s"
+            cursor.execute(sql_delete, (nome_arquivo_xlsx,))
+            logger.info("    Linhas deletadas: %s", cursor.rowcount)
+
+            with open(file, "r", encoding="utf-8") as f:
                 header = f.readline().strip()
-            
-            colunas = header.replace(';', ',')
-            logger.info(f"    Header: {header}")
-            
-            # Comando SQL COPY para inserir dados do arquivo CSV na tabela
+            colunas = header.replace(";", ",")
+
             copy_sql = f"""
-                COPY {nome_tabela_pdv} ({colunas})
+                COPY {NOME_TABELA_PDV} ({colunas})
                 FROM stdin WITH CSV HEADER DELIMITER as ';'
                 """
-            
-            with open(file, 'r', encoding='utf-8') as f:
+
+            with open(file, "r", encoding="utf-8") as f:
                 cursor.copy_expert(sql=copy_sql, file=f)
-            
-            logger.info(f"    ✅ Dados inseridos com sucesso")
-            
-            # Atualizar dt_carga com data/hora atual do carregamento
+
+            logger.info("    ✅ Dados inseridos com sucesso")
+
             sql_update = f"""
-                UPDATE {nome_tabela_pdv} 
-                SET dt_carga = %s 
+                UPDATE {NOME_TABELA_PDV}
+                SET dt_carga = %s
                 WHERE arquivo_origem = %s
-            """
+                """
             cursor.execute(sql_update, (dt_carga_agora, nome_arquivo_xlsx))
-            linhas_atualizadas = cursor.rowcount
-            logger.info(f"    dt_carga atualizada: {linhas_atualizadas} linhas")
+            logger.info("    dt_carga atualizada: %s linhas", cursor.rowcount)
 
     except Exception as e:
-        logger.error(f"❌ Erro ao processar PDV: {str(e)}")
+        logger.error("❌ Erro ao processar PDV: %s", e)
         conn.rollback()
         raise
 
-    # ===== CARREGAMENTO CONSULTOR =====
     logger.info("\n>>> Processando tabela: BOLETOS FIDELIDADE CONSULTOR")
-    
+
     try:
-        # Listando arquivos tratados para serem inseridos no banco
-        files_consultor = list_file_today(path['tratado_consultor'])
-        
-        logger.info(f"Arquivos CONSULTOR encontrados: {len(files_consultor)}")
-        for f in files_consultor:
-            logger.info(f"  - {os.path.basename(f)}")
-
-        # Nome da tabela onde os dados serão inseridos
-        nome_tabela_consultor = 'extranet_gi_boletos_fidelidade_consultor'
-
         for file in files_consultor:
-            
-            # Nome do arquivo que sera inserido na tabela
             nome_arquivo = os.path.basename(file)
             nome_arquivo_xlsx = nome_arquivo.replace(".csv", ".xlsx")
-            
-            logger.info(f"  Processando arquivo: {nome_arquivo}")
-            
-            # SQL para deletar da tabela baseado no nome do arquivo
-            sql_delete = f"DELETE FROM {nome_tabela_consultor} WHERE arquivo_origem = '{nome_arquivo_xlsx}'"
-            
-            # Executando delete
-            cursor.execute(sql_delete)
-            linhas_deletadas = cursor.rowcount
-            logger.info(f"    Linhas deletadas: {linhas_deletadas}")
-            
-            # Lendo header do csv para pegar nome colunas
-            with open(file, 'r', encoding='utf-8') as f:
+
+            logger.info("  Processando arquivo: %s", nome_arquivo)
+
+            sql_delete = f"DELETE FROM {NOME_TABELA_CONSULTOR} WHERE arquivo_origem = %s"
+            cursor.execute(sql_delete, (nome_arquivo_xlsx,))
+            logger.info("    Linhas deletadas: %s", cursor.rowcount)
+
+            with open(file, "r", encoding="utf-8") as f:
                 header = f.readline().strip()
-            
-            colunas = header.replace(';', ',')
-            logger.info(f"    Header: {header}")
-            
-            # Comando SQL COPY para inserir dados do arquivo CSV na tabela
+            colunas = header.replace(";", ",")
+
             copy_sql = f"""
-                COPY {nome_tabela_consultor} ({colunas})
+                COPY {NOME_TABELA_CONSULTOR} ({colunas})
                 FROM stdin WITH CSV HEADER DELIMITER as ';'
                 """
-            
-            with open(file, 'r', encoding='utf-8') as f:
+
+            with open(file, "r", encoding="utf-8") as f:
                 cursor.copy_expert(sql=copy_sql, file=f)
-            
-            logger.info(f"    ✅ Dados inseridos com sucesso")
-            
-            # Atualizar dt_carga com data/hora atual do carregamento
+
+            logger.info("    ✅ Dados inseridos com sucesso")
+
             sql_update = f"""
-                UPDATE {nome_tabela_consultor} 
-                SET dt_carga = %s 
+                UPDATE {NOME_TABELA_CONSULTOR}
+                SET dt_carga = %s
                 WHERE arquivo_origem = %s
-            """
+                """
             cursor.execute(sql_update, (dt_carga_agora, nome_arquivo_xlsx))
-            linhas_atualizadas = cursor.rowcount
-            logger.info(f"    dt_carga atualizada: {linhas_atualizadas} linhas")
+            logger.info("    dt_carga atualizada: %s linhas", cursor.rowcount)
 
     except Exception as e:
-        logger.error(f"❌ Erro ao processar CONSULTOR: {str(e)}")
+        logger.error("❌ Erro ao processar CONSULTOR: %s", e)
         conn.rollback()
         raise
 
-    # Feche o cursor e a conexão
     cursor.close()
     conn.close()
-    
+
     logger.info("\n===== CARREGAMENTO FINALIZADO COM SUCESSO =====")
 
-# Extranet Fidelidade
+
 if __name__ == "__main__":
     load()

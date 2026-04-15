@@ -1,55 +1,71 @@
-from utils.file_interactions import list_file_today
-from utils.path import setup_download_paths
-from utils.path import get_creds_from_json
-import psycopg2 
+import argparse
 import os
 
+import psycopg2
+
+from utils.path import get_creds_from_json, setup_download_paths
+from utils.logger import setup_logger
+
+from bots.monitoramento_base.run_context import (
+    add_pipeline_date_args,
+    resolve_ciclos_api,
+    require_all_tratado_exist,
+)
+
+logger = setup_logger(__name__)
+
+
 def load():
-    #Conectando no banco
-    params = get_creds_from_json(credfile='connectioneverest.json')
+    parser = argparse.ArgumentParser(description="Carga monitoramento_base (tratado -> vd_monitoramento_por_pdv)")
+    add_pipeline_date_args(parser)
+    args = parser.parse_args()
+
+    try:
+        ciclos = resolve_ciclos_api(args)
+    except ValueError as e:
+        logger.error(str(e))
+        raise SystemExit(1)
+
+    params = get_creds_from_json(credfile="connectioneverest.json")
     conn = psycopg2.connect(**params)
     conn.autocommit = True
     cursor = conn.cursor()
 
-    #Setando caminho com os arquivos nao tratados e tratados
-    path = setup_download_paths(subdirname='monitoramento_base')
+    path = setup_download_paths(subdirname="monitoramento_base")
 
-    #Listando arquivos tratados para serem inseridos no banco
-    files = list_file_today(path['tratado'])  
+    try:
+        files = require_all_tratado_exist(path["tratado"], ciclos)
+    except FileNotFoundError as e:
+        logger.error(str(e))
+        cursor.close()
+        conn.close()
+        raise SystemExit(1)
 
-    # Nome da tabela onde os dados serão inseridos
-    nome_tabela = 'vd_monitoramento_por_pdv'
+    nome_tabela = "vd_monitoramento_por_pdv"
 
     for file in files:
-        
-        # Nome do arquivo que sera inserido na tabela
         nome_arquivo = os.path.basename(file)
-        
-        #SQL para deletar da tabela baseado no nome do arquivo
-        sql_delete = f"delete from {nome_tabela} where arquivo_origem = '{nome_arquivo}'"
-        
-        #Executando delete
-        cursor.execute(sql_delete)
-        
-        #Lendo header do csv para pegar nome colunas
-        with open(file, 'r', encoding='utf-8') as f:
+
+        sql_delete = f"delete from {nome_tabela} where arquivo_origem = %s"
+        cursor.execute(sql_delete, (nome_arquivo,))
+
+        with open(file, "r", encoding="utf-8") as f:
             header = f.readline().strip()
-        
-        colunas = header.replace(';', ',')
-        
-        # Comando SQL COPY para inserir dados do arquivo CSV na tabela
+
+        colunas = header.replace(";", ",")
+
         copy_sql = f"""
             COPY {nome_tabela} ({colunas})
             FROM stdin WITH CSV HEADER DELIMITER as ';'
             """
-        
-        with open(file, 'r', encoding='utf-8') as f:
-                cursor.copy_expert(sql=copy_sql, file=f)
 
-    # Feche o cursor e a conexão
+        with open(file, "r", encoding="utf-8") as f:
+            cursor.copy_expert(sql=copy_sql, file=f)
+
     cursor.close()
     conn.close()
+    logger.info("Carga concluída (%s arquivo(s))", len(files))
 
-# Monitoramento
+
 if __name__ == "__main__":
     load()

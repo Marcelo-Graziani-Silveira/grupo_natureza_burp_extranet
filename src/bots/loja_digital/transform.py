@@ -6,159 +6,167 @@ Os dados são processados para ambas as origens (ACTIVE e RECEPTIVE) e salvos em
 
 Como usar:
     python -m bots.loja_digital.transform
+    python -m bots.loja_digital.transform --data-inicio YYYY-MM-DD --data-fim YYYY-MM-DD
 """
 
-from utils.file_interactions import list_file_today
-from utils.path import setup_download_paths
-from utils.transform_utils import normalize_dataframe, convert_dataframe_types
-from utils.logger import setup_logger
-import pandas as pd
+import argparse
 import os
-import re
+import sys
 import warnings
 from datetime import datetime
 
-# Suprimir warnings desnecessários
+import pandas as pd
+
+from utils.path import setup_download_paths
+from utils.transform_utils import normalize_dataframe, convert_dataframe_types
+from utils.logger import setup_logger
+
+from bots.loja_digital.run_context import (
+    add_loja_digital_date_args,
+    list_rawdata_xlsx_for_range,
+    resolve_date_range_cli,
+)
+from bots.loja_digital.pdv_sheet import (
+    data_filtros_ou_nome_arquivo,
+    resolve_pdv_sheet_name,
+)
+
 warnings.filterwarnings("ignore")
 
 
 def extranet_loja_digital_transform():
-    """
-    Transforma dados de performance da loja digital da extranet do Grupo Boticário.
-    """
-    # Configurar logger
-    logger = setup_logger('loja_digital_transform')
-    
+    logger = setup_logger("loja_digital_transform")
+
+    parser = argparse.ArgumentParser(
+        description="Transformação loja_digital (rawdata xlsx -> tratado csv)",
+    )
+    add_loja_digital_date_args(parser)
+    args = parser.parse_args()
+
     try:
-        logger.info("Iniciando transformação de dados: loja_digital")
-        
-        # Configurar caminhos de download
-        path = setup_download_paths(subdirname='extranet_loja_digital')
-        
-        # Arquivos para tratar - pegar todos os arquivos de hoje
-        todos_arquivos = list_file_today(path['rawdata'])
-        
-        # Filtrar por origem
-        arquivo_xlsx_active = [f for f in todos_arquivos if 'active' in f.lower()]
-        arquivo_xlsx_receptive = [f for f in todos_arquivos if 'receptive' in f.lower()]
-        
+        start_date_str, end_date_str = resolve_date_range_cli(args)
+    except ValueError as e:
+        logger.error("%s", e)
+        sys.exit(1)
+
+    try:
+        logger.info("Iniciando transformação de dados: loja_digital (%s a %s)", start_date_str, end_date_str)
+
+        path = setup_download_paths(subdirname="extranet_loja_digital")
+
+        todos_arquivos = list_rawdata_xlsx_for_range(str(path["rawdata"]), start_date_str, end_date_str)
+
+        arquivo_xlsx_active = [f for f in todos_arquivos if "active" in f.lower()]
+        arquivo_xlsx_receptive = [f for f in todos_arquivos if "receptive" in f.lower()]
+
         if not arquivo_xlsx_active and not arquivo_xlsx_receptive:
-            logger.warning("Nenhum arquivo encontrado para processar hoje")
+            logger.warning("Nenhum arquivo xlsx no intervalo para processar em %s", path["rawdata"])
             return
-            
-        logger.info(f"Encontrados {len(arquivo_xlsx_active)} arquivos ACTIVE e {len(arquivo_xlsx_receptive)} arquivos RECEPTIVE")
 
-        # Dicionário de tipos de dados por coluna
+        logger.info(
+            "Encontrados %s arquivos ACTIVE e %s arquivos RECEPTIVE",
+            len(arquivo_xlsx_active),
+            len(arquivo_xlsx_receptive),
+        )
+
         dicionario_dtype = {
-            'data': 'timestamp',
-            'origem': 'str',
-            'cod_pdv': 'str',
-            'clientes_encaminhados': 'int64',
-            'clientes_atendidos': 'int64',
-            'tme_ajustado': 'str',
-            'clientes_convertidos': 'int64',
-            'percentual_conversao': 'float64',
-            'receita_reais': 'float64',
-            'boleto_medio_reais': 'float64',
-            'arquivo_origem': 'str',
-            'dt_carga': 'timestamp'
+            "data": "timestamp",
+            "origem": "str",
+            "cod_pdv": "str",
+            "clientes_encaminhados": "int64",
+            "clientes_atendidos": "int64",
+            "tme_ajustado": "str",
+            "clientes_convertidos": "int64",
+            "percentual_conversao": "float64",
+            "receita_reais": "float64",
+            "boleto_medio_reais": "float64",
+            "arquivo_origem": "str",
+            "dt_carga": "timestamp",
         }
 
-        # Mapeamento das colunas
         mapeamento = {
-            'PDV': 'cod_pdv',
-            'CLIENTES ENCAMINHADOS': 'clientes_encaminhados',
-            'CLIENTES ATENDIDOS': 'clientes_atendidos',
-            'TME AJUSTADO': 'tme_ajustado',
-            'CLIENTES CONVERTIDOS': 'clientes_convertidos',
-            '% CONVERSÃO': 'percentual_conversao',
-            'RECEITA (R$)': 'receita_reais',
-            'BOLETO MEDIO (R$)': 'boleto_medio_reais'
+            "PDV": "cod_pdv",
+            "CLIENTES ENCAMINHADOS": "clientes_encaminhados",
+            "CLIENTES ATENDIDOS": "clientes_atendidos",
+            "TME AJUSTADO": "tme_ajustado",
+            "CLIENTES CONVERTIDOS": "clientes_convertidos",
+            "% CONVERSÃO": "percentual_conversao",
+            "RECEITA (R$)": "receita_reais",
+            "BOLETO MEDIO (R$)": "boleto_medio_reais",
         }
 
-        # Função para tratar os arquivos xlsx e salvar em csv de origem active
-        for file in arquivo_xlsx_active:
-            try:
-                logger.info(f"Processando arquivo ACTIVE: {os.path.basename(file)}")
-                
-                df = pd.read_excel(file, sheet_name='PDV', skiprows=[1])
-                df_filtros = pd.read_excel(file, sheet_name='FILTROS')
-                match = re.search(r'\d{2}/\d{2}/\d{4}', df_filtros['SELEÇÃO'][1])
-                
-                if not match:
-                    logger.warning(f"Data não encontrada nos filtros do arquivo: {file}")
-                    continue
-                    
-                nome = os.path.basename(file)
-                primeira_data = match.group(0)
-                data_formatada = datetime.strptime(primeira_data, "%d/%m/%Y").strftime("%Y-%m-%d")
-                
-                df = df.rename(columns={k: v for k, v in mapeamento.items() if k in df.columns})
-                df['data'] = data_formatada
-                df['arquivo_origem'] = nome
-                df['dt_carga'] = datetime.now()
-                df['origem'] = 'ativo'
-                
-                # Selecionar apenas colunas definidas
-                colunas_existentes = [col for col in dicionario_dtype.keys() if col in df.columns]
-                df = df[colunas_existentes]
-                
-                df_tratado = normalize_dataframe(df)
-                df_tratado = convert_dataframe_types(df_tratado, dicionario_dtype)
-                df_tratado.to_csv(os.path.join(path['tratado'], nome.replace(".xlsx", ".csv")), sep=';', index=False, encoding='utf-8')
-                
-                logger.info(f"Arquivo ACTIVE processado com sucesso: {nome}")
-                
-            except Exception as e:
-                logger.error(f"Erro ao processar arquivo ACTIVE {file}: {str(e)}")
-                continue
+        def processar_arquivos(files: list, origem_label: str):
+            for file in files:
+                try:
+                    nome = os.path.basename(file)
+                    logger.info("Processando arquivo %s: %s", origem_label, nome)
 
-        # Função para tratar os arquivos xlsx e salvar em csv de origem receptive
-        for file in arquivo_xlsx_receptive:
-            try:
-                logger.info(f"Processando arquivo RECEPTIVE: {os.path.basename(file)}")
-                
-                df = pd.read_excel(file, sheet_name='PDV', skiprows=[1])
-                df_filtros = pd.read_excel(file, sheet_name='FILTROS')
-                match = re.search(r'\d{2}/\d{2}/\d{4}', df_filtros['SELEÇÃO'][1])
-                
-                if not match:
-                    logger.warning(f"Data não encontrada nos filtros do arquivo: {file}")
+                    data_formatada = data_filtros_ou_nome_arquivo(file, nome)
+                    if not data_formatada:
+                        logger.warning("Data não encontrada (FILTROS/nome) para: %s", file)
+                        continue
+
+                    sheet = resolve_pdv_sheet_name(file)
+                    if sheet is None:
+                        logger.warning(
+                            "Sem aba PDV em %s; gerando CSV vazio (0 linhas) para o load "
+                            "executar DELETE e manter active/receptive alinhados.",
+                            nome,
+                        )
+                        df_vazio = pd.DataFrame(columns=list(dicionario_dtype.keys()))
+                        df_tratado = normalize_dataframe(df_vazio)
+                        df_tratado = convert_dataframe_types(df_tratado, dicionario_dtype)
+                        out_name = nome.replace(".xlsx", ".csv")
+                        df_tratado.to_csv(
+                            os.path.join(path["tratado"], out_name),
+                            sep=";",
+                            index=False,
+                            encoding="utf-8",
+                        )
+                        logger.info("CSV vazio gerado: %s", out_name)
+                        continue
+
+                    df = pd.read_excel(file, sheet_name=sheet, skiprows=[1])
+
+                    df = df.rename(columns={k: v for k, v in mapeamento.items() if k in df.columns})
+                    df["data"] = data_formatada
+                    df["arquivo_origem"] = nome
+                    df["dt_carga"] = datetime.now()
+                    df["origem"] = origem_label
+
+                    colunas_existentes = [col for col in dicionario_dtype.keys() if col in df.columns]
+                    df = df[colunas_existentes]
+
+                    df_tratado = normalize_dataframe(df)
+                    df_tratado = convert_dataframe_types(df_tratado, dicionario_dtype)
+                    out_name = nome.replace(".xlsx", ".csv")
+                    df_tratado.to_csv(
+                        os.path.join(path["tratado"], out_name),
+                        sep=";",
+                        index=False,
+                        encoding="utf-8",
+                    )
+
+                    logger.info("Arquivo processado com sucesso: %s", nome)
+
+                except Exception as e:
+                    logger.error("Erro ao processar arquivo %s: %s", file, str(e))
                     continue
-                    
-                nome = os.path.basename(file)
-                primeira_data = match.group(0)
-                data_formatada = datetime.strptime(primeira_data, "%d/%m/%Y").strftime("%Y-%m-%d")
-                
-                df = df.rename(columns={k: v for k, v in mapeamento.items() if k in df.columns})
-                df['data'] = data_formatada
-                df['arquivo_origem'] = nome
-                df['dt_carga'] = datetime.now()
-                df['origem'] = 'receptivo'
-                
-                # Selecionar apenas colunas definidas
-                colunas_existentes = [col for col in dicionario_dtype.keys() if col in df.columns]
-                df = df[colunas_existentes]
-                
-                df_tratado = normalize_dataframe(df)
-                df_tratado = convert_dataframe_types(df_tratado, dicionario_dtype)
-                df_tratado.to_csv(os.path.join(path['tratado'], nome.replace(".xlsx", ".csv")), sep=';', index=False, encoding='utf-8')
-                
-                logger.info(f"Arquivo RECEPTIVE processado com sucesso: {nome}")
-                
-            except Exception as e:
-                logger.error(f"Erro ao processar arquivo RECEPTIVE {file}: {str(e)}")
-                continue
+
+        processar_arquivos(arquivo_xlsx_active, "ativo")
+        processar_arquivos(arquivo_xlsx_receptive, "receptivo")
 
         logger.info("Transformação concluída com sucesso")
-        
+
     except Exception as e:
-        logger.error(f"Erro geral na transformação: {str(e)}")
+        logger.error("Erro geral na transformação: %s", str(e))
         raise
+
 
 def transform():
     """Alias para compatibilidade com padrão ETL"""
     return extranet_loja_digital_transform()
+
 
 if __name__ == "__main__":
     transform()
