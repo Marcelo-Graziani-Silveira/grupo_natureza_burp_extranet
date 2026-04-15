@@ -1,69 +1,80 @@
-# Bot MAR Reposição - Descrição do Processo
+# Bot MAR Reposição — descrição do processo
 
-## 1. Descrição geral
+## 1. Visão geral
 
-O bot `mar_reposicao` automatiza o fluxo completo de ETL para o relatório de reposição disponível no sistema MAR do Grupo Boticário. Ele baixa um relatório consolidado em Excel, transforma as abas por marca e salva arquivos em formato padrão (CSV) antes de carregar tudo em sua tabela no schema `rawdata`.
+O bot `mar_reposicao` executa o fluxo **Extract → Transform → Load** (e **Validador** nas DAGs do Airflow) para o relatório de reposição (**SEM**) do MAR (Extranet / Grupo Boticário). A extração é feita **via API HTTP** (`MARClient` / `MARReportManager`), não por RPA de interface.
 
 ## 2. Componentes principais
 
-### Extração
-- **Autenticação**: usa as credenciais definidas em `mar_user_extranet.json`.
-- **Cliente MAR**: `MARClient` gera o relatório do tipo `REPOSICAO` com `cp_id="10145"`.
-- **Códigos processados**: `store_codes` inclui todos os PDVs listados no código (lojas e pontos de Vendas Direta).
-- **Arquivo gerado**: `relatorio_reposicao.xlsx`, salvo em `downloads/mar_reposicao/rawdata`.
-- **Formato**: XLSX com abas separadas por marca (`EUDORA`, `QUEM_DISSE_BERENICE`, `BOTICARIO`).
+### Extração (`bots.mar_reposicao.extract`)
 
-### Transformação
-- **Leitura**: cada aba é lida com `pandas.read_excel`, a coluna `marca` é preenchida com identificador (EUD, QDB, BOT) e os DataFrames são concatenados.
-- **Limpeza**: colunas contendo “Histórico” são descartadas.
-- **Mapeamento de colunas**: `PDV`, `SKU`, `Descrição`, `Categoria`, entre outros, são renomeados para o padrão da tabela de destino.
-- **Tipos**: `dicionario_dtype` especifica coercões (`int64`, `float64`, `timestamp`, `str`).
-- **Resultados**:
-  - Nome do arquivo final: `relatorio_reposicaoYYYYMMDD.csv`.
-  - Campos extras: `dt_carga` (data/hora atual), `arquivo_origem`.
-  - Arquivo salvo em `downloads/mar_reposicao/tratado`.
+- **Credenciais**: `mar_user_extranet.json` (pasta de credenciais padrão do projeto).
+- **Cliente**: `MARClient.authenticate()` e `generate_report` com `report_type="REPOSICAO"`, `cp_id="10145"`, `file_type="XLSX"`.
+- **API**: BFF de pedidos — base configurada em `extranet.mar_reports` (ex.: exportação SEM). O payload inclui **`filterHistoricPeriod`** (período histórico solicitado ao MAR).
+- **Período histórico**:
+  - Padrão: **12 Meses** (equivalente ao comportamento anterior).
+  - CLI: `--filter-historic-period "2 Meses"` (o texto deve ser aceito pela API; ajuste se o portal usar outra grafia).
+- **PDVs**: lista única `store_codes` no `extract.py` (lojas e pontos de Vendas Direta).
+- **Saída**: `relatorio_reposicao.xlsx` em **`rawdata`**.
 
-### Carregamento
-- **Tabela destino**: `rawdata.extranet_mar_reposicao`.
-- **Estratégia**:
-  1. Remove todos os registros com `arquivo_origem` igual ao arquivo sendo carregado.
-  2. Usa `COPY` para inserir o arquivo CSV gerado por `transform`.
+### Transformação (`bots.mar_reposicao.transform`)
 
-- **Path esperado**:
-  - `downloads/mar_reposicao/rawdata` → arquivos baixados (.xlsx)
-  - `downloads/mar_reposicao/tratado` → CSV consolidado pronto para carga
+- Lê o XLSX (abas `EUDORA`, `QUEM_DISSE_BERENICE`, `BOTICARIO`), define coluna `marca` (EUD / QDB / BOT), concatena.
+- Remove colunas cujo nome contém **Histórico**.
+- Renomeia colunas para o padrão do banco (`mapeamento` + `normalize_dataframe` / `convert_dataframe_types`).
+- Gera **`relatorio_reposicaoYYYYMMDD.csv`** em **`tratado`**, com `dt_carga` e `arquivo_origem` preenchidos.
 
-## 3. Estrutura de diretórios
+### Carregamento (`bots.mar_reposicao.load`)
 
+- **Tabela**: `rawdata.extranet_mar_reposicao`.
+- **Estratégia**: `DELETE` onde `arquivo_origem` = nome do arquivo do dia; em seguida **`COPY`** do CSV (delimitador `;`).
+- **Arquivo**: primeiro CSV do dia em `tratado` (`list_file_today`), alinhado ao `transform`.
+
+### Validação (`bots.mar_reposicao.validador`)
+
+- Compara CSV em **`tratado`** (prefixo `relatorio_reposicao`, mesmo critério **`list_file_today`**) com o banco.
+- Conferências principais: contagem de linhas por `arquivo_origem` e data de **`dt_carga` (fuso America/Sao_Paulo)**; `sku` obrigatório; sem duplicidade **(pdv, sku)** no lote; sem datas corrompidas em `data_lancamento` / `data_desativacao` (ex.: `1970%`, `197001`).
+- **Recomendação**: executar no **mesmo dia** da carga (logo após o load).
+
+```bash
+py -m bots.mar_reposicao.validador
+py -m bots.mar_reposicao.validador 2026-03-10
 ```
-downloads/
-└── mar_reposicao/
-    ├── rawdata/       # XLSX baixado (relatorio_reposicao.xlsx)
-    └── tratado/       # CSV tratado (relatorio_reposicaoYYYYMMDD.csv)
-```
+
+## 3. Diretórios de dados
+
+Os caminhos vêm de `utils.path.setup_download_paths('mar_reposicao')`, em geral:
+
+| Pasta    | Uso |
+|----------|-----|
+| `rawdata` | XLSX baixado (`relatorio_reposicao.xlsx`) |
+| `tratado` | CSV tratado (`relatorio_reposicaoYYYYMMDD.csv`) |
+
+No Windows, a base costuma ser **`%LOCALAPPDATA%\.rpas_natureza_data\mar_reposicao\`** (ou o diretório definido pela variável de ambiente **`DATA_PATH`**).
 
 ## 4. Tabela `rawdata.extranet_mar_reposicao`
 
-- Guarda o histórico completo do relatório de reposição por PDV e marca.
-- Campos principais (após transformação): `pdv`, `classe`, `sku`, `descricao`, `categoria`, `subcategoria`, `dias_sem_venda`, `projecao_proximo_ciclo`, `estoque_atual`, `sugestao_compra_semanal`, `compra_inteligente_proximo_ciclo`, `item_desativado`, `carteira_bloqueada`, `planograma`, `quantidade_por_caixa`, `preco_sell_in`, `quantidade`, `item_analisado`, `marca`, `dt_carga`, `arquivo_origem`.
-- O `dt_carga` reflete o momento do processamento do CSV (geralmente `datetime.now()` no transform).
+Colunas alinhadas ao modelo de carga:
 
-## 5. Execução
+`pdv`, `classe`, `sku`, `descricao`, `categoria`, `subcategoria`, `data_lancamento`, `data_desativacao`, `dias_sem_venda`, `projecao_proximo_ciclo`, `projecao_proximo_ciclo_mais_1`, `promocao_proximo_ciclo`, `promocao_proximo_ciclo_mais_1`, `estoque_atual`, `estoque_em_transito`, `pedido_pendente`, `sugestao_compra_semanal`, `compra_inteligente_proximo_ciclo`, `compra_inteligente_proximo_ciclo_mais_1`, `item_desativado`, `data_prevista_regularizacao`, `carteira_bloqueada`, `planograma`, `quantidade_por_caixa`, `preco_sell_in`, `quantidade`, `item_analisado`, `arquivo_origem`, `dt_carga`, `marca`.
 
-### Extração
-```
-python -m bots.mar_reposicao.extract
+- **`sku`**: `NOT NULL` no banco.
+- **`dt_carga`**: preenchido no transform / momento da carga; com fuso no validador usa **America/Sao_Paulo**.
+
+## 5. Orquestração (Airflow)
+
+- **`extranet_mar_reposicao_etl`**: pipeline diário **Extract → Transform → Load → Validador** (agendamento conforme DAG).
+- **`reprocessar_extranet_mar_reposicao`**: mesma sequência, disparo manual; parâmetro **`filter_historic_period`** para reprocessar com janela histórica diferente (ex.: `1 Mes`, `2 Meses`, …).
+
+## 6. Execução manual
+
+```bash
+py -m bots.mar_reposicao.extract
+py -m bots.mar_reposicao.extract --filter-historic-period "2 Meses"
+
+py -m bots.mar_reposicao.transform
+py -m bots.mar_reposicao.load
+py -m bots.mar_reposicao.validador
 ```
 
-### Transformação
-```
-python -m bots.mar_reposicao.transform
-```
-
-### Carregamento
-```
-python -m bots.mar_reposicao.load
-```
-
-> Dica: os scripts precisam de acesso ao diretório `downloads/mar_reposicao` criado via `utils.path.setup_download_paths`.
-
+> É necessário `PYTHONPATH` apontando para `src` (ou execução a partir do ambiente do projeto) e credenciais/configuração de banco (`connectioneverest.json`) para o load e o validador.
