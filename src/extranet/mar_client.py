@@ -2,7 +2,7 @@
 Cliente específico para relatórios de Reposição MAR
 """
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 from extranet.authenticator import Authenticator
 from extranet.mar_reports import MARReportManager
 from utils.logger import setup_logger
@@ -60,8 +60,15 @@ class MARClient:
             logger.exception(f"Falha na autenticação: {e}")
             raise
 
-    def generate_report(self, store_codes: List[int], save_path: Path, report_type: str = "REPOSICAO", 
-                       cp_id: str = "10145", file_type: str = "XLSX") -> Path:
+    def generate_report(
+        self,
+        store_codes: List[int],
+        save_path: Path,
+        report_type: str = "REPOSICAO",
+        cp_id: str = "10145",
+        file_type: str = "XLSX",
+        filter_historic_period: Optional[str] = None,
+    ) -> Path:
         """
         Gera e baixa um relatório MAR
 
@@ -82,10 +89,18 @@ class MARClient:
         if not self._mar_manager:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
 
-        return self._mar_manager.generate_report(store_codes, save_path, report_type, cp_id, file_type)
+        return self._mar_manager.generate_report(
+            store_codes, save_path, report_type, cp_id, file_type, filter_historic_period
+        )
 
-    def create_report_only(self, store_codes: List[int], report_type: str = "REPOSICAO", 
-                          cp_id: str = "10145", file_type: str = "XLSX") -> str:
+    def create_report_only(
+        self,
+        store_codes: List[int],
+        report_type: str = "REPOSICAO",
+        cp_id: str = "10145",
+        file_type: str = "XLSX",
+        filter_historic_period: Optional[str] = None,
+    ) -> str:
         """
         Apenas cria um relatório sem aguardar conclusão
 
@@ -105,7 +120,9 @@ class MARClient:
         if not self._mar_manager:
             raise Exception("Cliente não autenticado. Chame authenticate() primeiro.")
 
-        return self._mar_manager.create_report(store_codes, report_type, cp_id, file_type)
+        return self._mar_manager.create_report(
+            store_codes, report_type, cp_id, file_type, filter_historic_period
+        )
 
     def check_report_status(self, request_id: str, report_type: str = "REPOSICAO") -> dict:
         """

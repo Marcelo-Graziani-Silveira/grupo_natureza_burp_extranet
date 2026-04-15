@@ -3,7 +3,7 @@ Gerenciador de relatórios de Reposição MAR
 """
 import time
 import requests
-from typing import Dict, Any, List
+from typing import Any, Dict, List, Optional
 from pathlib import Path
 from utils.logger import setup_logger
 from extranet.mar_user import MARUser
@@ -80,8 +80,14 @@ class MARReportManager:
             'Te': 'trailers'
         }
 
-    def create_report(self, store_codes: List[int], report_type: str = "REPOSICAO", cp_id: str = "10145", 
-                     file_type: str = "XLSX") -> str:
+    def create_report(
+        self,
+        store_codes: List[int],
+        report_type: str = "REPOSICAO",
+        cp_id: str = "10145",
+        file_type: str = "XLSX",
+        filter_historic_period: Optional[str] = None,
+    ) -> str:
         """
         Cria um novo relatório MAR
 
@@ -115,7 +121,7 @@ class MARReportManager:
 
         # Construir payload e headers baseado no tipo de relatório
         if report_type == "REPOSICAO":
-            payload = self._build_sem_payload(store_codes, cp_id, file_type)
+            payload = self._build_sem_payload(store_codes, cp_id, file_type, filter_historic_period)
             url = f"{base_url}/api/orderdraft/export/SEM"
             headers = self.headers.copy()
         elif report_type == "STOCK":
@@ -151,8 +157,15 @@ class MARReportManager:
         logger.info(f"Relatório {report_type} criado com sucesso. ID: {request_id}")
         return request_id
 
-    def _build_sem_payload(self, store_codes: List[int], cp_id: str, file_type: str) -> Dict[str, Any]:
+    def _build_sem_payload(
+        self,
+        store_codes: List[int],
+        cp_id: str,
+        file_type: str,
+        filter_historic_period: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """Constrói payload para relatório REPOSICAO"""
+        period = (filter_historic_period or "12 Meses").strip()
         return {
             "storeCodes": store_codes,
             "cpId": int(cp_id),
@@ -161,7 +174,7 @@ class MARReportManager:
             "metadata": {
                 "storeCodes": [str(code) for code in store_codes]
             },
-            "filterHistoricPeriod": "12 Meses",
+            "filterHistoricPeriod": period,
             "itemFiltersExport": {
                 "analyzed": None,
                 "brandGroupCode": None,
@@ -380,8 +393,15 @@ class MARReportManager:
 
         return save_path
 
-    def generate_report(self, store_codes: List[int], save_path: Path, report_type: str = "REPOSICAO", 
-                       cp_id: str = "10145", file_type: str = "XLSX") -> Path:
+    def generate_report(
+        self,
+        store_codes: List[int],
+        save_path: Path,
+        report_type: str = "REPOSICAO",
+        cp_id: str = "10145",
+        file_type: str = "XLSX",
+        filter_historic_period: Optional[str] = None,
+    ) -> Path:
         """
         Fluxo completo para gerar e baixar um relatório MAR
 
@@ -403,7 +423,9 @@ class MARReportManager:
 
         try:
             # 1. Criar o relatório
-            request_id = self.create_report(store_codes, report_type, cp_id, file_type)
+            request_id = self.create_report(
+                store_codes, report_type, cp_id, file_type, filter_historic_period
+            )
 
             # 2. Aguardar conclusão
             report_data = self.wait_for_report_completion(request_id, report_type)
