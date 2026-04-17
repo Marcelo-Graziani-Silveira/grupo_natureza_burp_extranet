@@ -1,51 +1,93 @@
-from utils.path import setup_download_paths
-from utils.file_interactions import list_file_today
-from utils.path import get_creds_from_json
-import psycopg2 
+import argparse
 import os
+from typing import Optional
 
-def load():
-    #Conectando no banco
-    params = get_creds_from_json(credfile='connectioneverest.json')
+import psycopg2
+
+from utils.file_interactions import list_file_today
+from utils.path import get_creds_from_json, setup_download_paths
+
+TABELA_QUALIFICADA = "rawdata.extranet_mfe_portfolio"
+
+
+def load(ciclo_reprocessamento: Optional[int] = None):
+    """
+    Carga do CSV tratado em rawdata.extranet_mfe_portfolio.
+
+    ciclo_reprocessamento:
+        Se None (padrao / ETL diaria): DELETE apenas onde arquivo_origem = nome do CSV do dia.
+        Se informado (reprocessamento): DELETE todas as linhas com esse ciclo no banco,
+        depois COPY do arquivo (permite recarregar um ciclo sem depender só do arquivo_origem).
+    """
+    params = get_creds_from_json(credfile="connectioneverest.json")
     conn = psycopg2.connect(**params)
     conn.autocommit = True
     cursor = conn.cursor()
 
-    #Setando caminho com os arquivos nao tratados e tratados
-    path = setup_download_paths(subdirname='mfe_portfolio')
+    path = setup_download_paths(subdirname="mfe_portfolio")
+    files = list_file_today(path["tratado"])
 
-    #Listando arquivos tratados para serem inseridos no banco
-    files = list_file_today(path['tratado'])  
+    if not files:
+        print("Nenhum arquivo encontrado em tratado para carregar.")
+        cursor.close()
+        conn.close()
+        return
 
-    # Nome da tabela onde os dados serão inseridos
-    nome_tabela = 'extranet_mfe_portfolio'
+    arquivo_path = files[0]
+    base_name = os.path.basename(arquivo_path)
 
-    # base name do arquivo
-    base_name = os.path.basename(files[0])
+    if ciclo_reprocessamento is not None:
+        cursor.execute(
+            f"DELETE FROM {TABELA_QUALIFICADA} WHERE ciclo = %s",
+            (ciclo_reprocessamento,),
+        )
+        print(
+            f"Reprocessamento: removidas {cursor.rowcount} linha(s) com ciclo = {ciclo_reprocessamento}."
+        )
+    else:
+        cursor.execute(
+            f"DELETE FROM {TABELA_QUALIFICADA} WHERE arquivo_origem = %s",
+            (base_name,),
+        )
+        print(
+            f"Carga diaria: removidas {cursor.rowcount} linha(s) com arquivo_origem = {base_name!r}."
+        )
 
-    # Deleta dados da tabela que tem o arquivo_origem igual ao arquivo que está sendo carregado
-    query_delete = f"DELETE FROM rawdata.{nome_tabela} WHERE arquivo_origem = '{base_name}'"
-    cursor.execute(query_delete)
-
-    #Lendo header do csv para pegar nome colunas
-    with open(files[0], 'r', encoding='utf-8') as f:
+    with open(arquivo_path, "r", encoding="utf-8") as f:
         header = f.readline().strip()
 
-    lista_colunas = header.split(';')
+    lista_colunas = header.split(";")
 
-    # Comando SQL COPY para inserir dados do arquivo CSV na tabela
+    cols_sql = ", ".join(lista_colunas)
     copy_sql = f"""
-        COPY {nome_tabela} ({', '.join(lista_colunas)})
-        FROM stdin WITH CSV HEADER DELIMITER as ';'
+        COPY {TABELA_QUALIFICADA} ({cols_sql})
+        FROM stdin WITH CSV HEADER DELIMITER ';'
         """
-    # Executando o comando COPY
-    with open(files[0], 'r', encoding='utf-8') as f:
+
+    with open(arquivo_path, "r", encoding="utf-8") as f:
         cursor.copy_expert(sql=copy_sql, file=f)
 
-    # Fechar conexão com o banco
+    print(f"Carga concluida: {base_name}")
+
     cursor.close()
     conn.close()
 
-# Monitoramento
+
+def _parse_args():
+    p = argparse.ArgumentParser(description="Carga MFE Portfolio no PostgreSQL.")
+    p.add_argument(
+        "--ciclo",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "Reprocessamento: apaga todas as linhas com este ciclo antes do COPY. "
+            "Omitir = apagar apenas por arquivo_origem (fluxo diario)."
+        ),
+    )
+    return p.parse_args()
+
+
 if __name__ == "__main__":
-    load()
+    args = _parse_args()
+    load(ciclo_reprocessamento=args.ciclo)
