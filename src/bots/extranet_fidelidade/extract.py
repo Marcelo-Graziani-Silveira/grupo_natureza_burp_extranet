@@ -16,12 +16,20 @@ Exemplos:
 
 Com --use-ciclos-db, o parâmetro years usa rawdata.ciclos (ciclos_db) quando houver ciclo
 para a data; caso contrário mantém o ano civil do dia.
+
+Modo de exportação (--export), para tarefas Airflow separadas por relatório:
+    cupom (padrão)  — coupon-with-redemption (planilha de boletos / resgate).
+    distrib_penetracao — distribution-penetration-challenge-loyalty (GI). Grava em
+                        rawdata_distrib_penetracao. Arquivo: fidelidade_penetracao_<dd-mm-aaaa>.xlsx
+                        (data_formatada; ASCII após sanitizar). No banco, data = aaaa-mm-dd.
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import sys
+import unicodedata
 from datetime import datetime, timedelta
 from typing import List
 
@@ -37,6 +45,37 @@ from bots.extranet_fidelidade.run_context import (
 )
 
 logger = setup_logger(__name__)
+
+
+def _sanitizar_nome_arquivo(nome: str) -> str:
+    """Remove acentos e substitui caracteres não alfanuméricos (salvo . _ -) por underscore."""
+    s = unicodedata.normalize("NFKD", nome)
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"[^a-zA-Z0-9._-]+", "_", s)
+    s = re.sub(r"_+", "_", s).strip("_")
+    return s
+
+
+# Roteamento de pasta no download: cupom = label = nome da base; penetracao = exceção no downloader
+# (ver extranet.downloader) — o literal do penetrate deve bater com o `elif` lá.
+#
+# Convenção de data no **nome do arquivo** (cupom e penetração desafio):
+#   sufixo = dd-mm-aaaa  (ex.: 02-01-2026) — ver `data_formatada` = strftime("%d-%m-%Y") no `main`.
+# No banco, a coluna `data` do GI penetração vem do transform como **aaaa-mm-dd** (ISO), derivada
+# desse sufixo — ver `transform_distrib_penetracao._data_do_nome_arquivo`.
+DATA_NOME_ARQUIVO_FMT = "%d-%m-%Y"  # dd-mm-aaaa no nome fidelidade_*.xlsx / fidelidade_penetracao_*.xlsx
+LABEL_FIDELIDADE_CUPOM = "extranet_fidelidade"
+LABEL_FIDELIDADE_PENETRACAO = "extranet_fidelidade_penetração_desafio"
+
+CLUBE_FIDELIDADE_BASE = "https://clube-fidelidade.prd.franqueado.grupoboticario.digital"
+CLUBE_FIDELIDADE_API_KEY = "bA2nuhyaij52oXw1fgOk31PDIOJymQj99LHJriIw"
+
+# Cabeçalhos do Gestão Integrada (mesmo host clube-fidelidade) — requisito da API GI.
+HEADERS_GI_FIDELITY = {
+    "Revenue-Type": "net-revenue",
+    "Cp-Code": "10145",
+    "Dash-View-Name": "fidelity",
+}
 
 
 def parse_args():
@@ -76,6 +115,16 @@ def parse_args():
         "--use-ciclos-db",
         action="store_true",
         help="Usa ciclos_db para o parâmetro years quando existir ciclo para a data.",
+    )
+    parser.add_argument(
+        "--export",
+        dest="export_type",
+        choices=("cupom", "distrib_penetracao"),
+        default="cupom",
+        help=(
+            "Relatório a baixar: cupom = coupon-with-redemption; "
+            "distrib_penetracao = distribution-penetration-challenge-loyalty (GI)."
+        ),
     )
     return parser.parse_args()
 
@@ -153,51 +202,111 @@ def _days_to_extract(args: argparse.Namespace) -> List[datetime]:
     return out
 
 
+def _endpoint_cupom_resgate(
+    data_str: str,
+    data_formatada: str,
+    data_anterior_str: str,
+    years_param: str,
+) -> Endpoint:
+    nome_arquivo = _sanitizar_nome_arquivo(f"fidelidade_{data_formatada}.xlsx")
+    return Endpoint(
+        label=LABEL_FIDELIDADE_CUPOM,
+        filename=nome_arquivo,
+        route=f"{CLUBE_FIDELIDADE_BASE}/coupon-with-redemption",
+        key=CLUBE_FIDELIDADE_API_KEY,
+        params={
+            "aggregation": "cp",
+            "order": "DESC",
+            "years": years_param,
+            "pillars": "Todos",
+            "startCurrentDate": data_str,
+            "endCurrentDate": data_str,
+            "startPreviousDate": data_anterior_str,
+            "endPreviousDate": data_anterior_str,
+            "calendarType": "calendar",
+            "previousPeriodCycleType": "retail-year",
+            "previousPeriodCalendarType": "retail-year",
+            "hour": "00:00+-+23:00",
+            "separationType": "businessDays",
+            "transfers": "no-transfers",
+            "download": "true",
+        },
+    )
+
+
+def _endpoint_penetração_desafio(
+    data_str: str,
+    data_formatada: str,
+    data_anterior_str: str,
+    years_param: str,
+) -> Endpoint:
+    """
+    GI — GET distribution-penetration-challenge-loyalty; resposta JSON com URL S3 em data.
+    Nome: fidelidade_penetracao_<dd-mm-aaaa>.xlsx (``data_formatada`` em %d-%m-%Y; ASCII após sanitizar).
+    """
+    nome_arquivo = _sanitizar_nome_arquivo(f"fidelidade_penetração_{data_formatada}.xlsx")
+    return Endpoint(
+        label=LABEL_FIDELIDADE_PENETRACAO,
+        filename=nome_arquivo,
+        route=f"{CLUBE_FIDELIDADE_BASE}/distribution-penetration-challenge-loyalty",
+        key=CLUBE_FIDELIDADE_API_KEY,
+        custom_headers=dict(HEADERS_GI_FIDELITY),
+        params={
+            "aggregation": "cp",
+            "order": "DESC",
+            "numRows": 7,
+            "numPage": 1,
+            "years": years_param,
+            "pillars": "Todos",
+            "categories": "",
+            "months": "",
+            "startCurrentDate": data_str,
+            "endCurrentDate": data_str,
+            "startPreviousDate": data_anterior_str,
+            "endPreviousDate": data_anterior_str,
+            "partial": "YEAR_TO_DATE",
+            "calendarType": "calendar",
+            "previousPeriodCycleType": "retail-year",
+            "previousPeriodCalendarType": "retail-year",
+            "hour": "00:00+-+23:00",
+            "separationType": "businessDays",
+            "transfers": "no-transfers",
+            "download": "true",
+        },
+    )
+
+
 def main():
     args = parse_args()
     use_ciclos_db = bool(args.use_ciclos_db)
     dias = _days_to_extract(args)
+    export_type = str(args.export_type)
 
-    logger.info("Iniciando extração: Programa Fidelidade (%s dia(s))", len(dias))
+    logger.info(
+        "Iniciando extração: Programa Fidelidade | export=%s | %s dia(s)",
+        export_type,
+        len(dias),
+    )
     if use_ciclos_db:
         logger.info("Modo --use-ciclos-db ativo para o parâmetro years.")
 
-    endpoints = []
+    if export_type == "cupom":
+        build = _endpoint_cupom_resgate
+    else:
+        build = _endpoint_penetração_desafio
+
+    endpoints: List[Endpoint] = []
     for data_atual in dias:
         data_str = data_atual.strftime("%Y-%m-%d")
-        data_formatada = data_atual.strftime("%d-%m-%Y")
+        data_formatada = data_atual.strftime(DATA_NOME_ARQUIVO_FMT)
         data_anterior = data_atual - timedelta(days=364)
         data_anterior_str = data_anterior.strftime("%Y-%m-%d")
 
         years_param = _years_param_for_day(data_atual, use_ciclos_db)
-        logger.info("Endpoint para %s (years=%s)", data_formatada, years_param)
-
-        nome_arquivo = f"fidelidade_{data_formatada}.xlsx"
+        logger.info("Endpoint %s | %s (years=%s)", export_type, data_formatada, years_param)
 
         endpoints.append(
-            Endpoint(
-                label="extranet_fidelidade",
-                filename=nome_arquivo,
-                route="https://clube-fidelidade.prd.franqueado.grupoboticario.digital/coupon-with-redemption",
-                key="bA2nuhyaij52oXw1fgOk31PDIOJymQj99LHJriIw",
-                params={
-                    "aggregation": "cp",
-                    "order": "DESC",
-                    "years": years_param,
-                    "pillars": "Todos",
-                    "startCurrentDate": data_str,
-                    "endCurrentDate": data_str,
-                    "startPreviousDate": data_anterior_str,
-                    "endPreviousDate": data_anterior_str,
-                    "calendarType": "calendar",
-                    "previousPeriodCycleType": "retail-year",
-                    "previousPeriodCalendarType": "retail-year",
-                    "hour": "00:00+-+23:00",
-                    "separationType": "businessDays",
-                    "transfers": "no-transfers",
-                    "download": "true",
-                },
-            )
+            build(data_str, data_formatada, data_anterior_str, years_param)
         )
 
     logger.info("Configurados %s endpoints para download", len(endpoints))

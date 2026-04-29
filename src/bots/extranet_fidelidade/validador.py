@@ -1,11 +1,18 @@
 """
-Validação extranet_fidelidade: planilha rawdata (aba PDV) vs rawdata.extranet_gi_boletos_fidelidade.
+Validação extranet_fidelidade (use `--export` para o modo):
 
-Por arquivo fidelidade_DD-MM-YYYY.xlsx:
-  - quantidade de linhas (mesma leitura/transform da aba PDV)
-  - soma da coluna boletos_fidelidade (após mapeamento)
+**cupom (padrão):** rawdata/`fidelidade_DD-MM-AAAA.xlsx` (aba PDV) vs
+`rawdata.extranet_gi_boletos_fidelidade` — linhas e soma `boletos_fidelidade`.
 
-Intervalo de datas: igual ao extract — padrão [d-3, d-1]; opcional --data-inicio / --data-fim.
+**distrib_penetracao:** rawdata_distrib_penetracao/`fidelidade_penetracao_*.xlsx` (abas PDV e
+Consultor, separadas) vs `extranet_gi_fidelidade_distrib_penetracao_*` — linhas e soma
+`boletos_desafios_concluido` por tabela (alinhado ao `transform_distrib_penetracao`).
+
+Intervalo de datas: igual ao extract/load — padrão [d-3, d-1]; `--data-inicio` / `--data-fim`.
+
+Exemplos:
+    python -m bots.extranet_fidelidade.validador
+    python -m bots.extranet_fidelidade.validador --export distrib_penetracao
 """
 
 from __future__ import annotations
@@ -26,8 +33,18 @@ from utils.transform_utils import normalize_dataframe, convert_dataframe_types
 
 from bots.extranet_fidelidade.run_context import (
     add_fidelidade_date_args,
+    list_rawdata_distrib_penetracao_xlsx_for_range,
     list_rawdata_xlsx_for_range,
     resolve_date_range_cli,
+)
+from bots.extranet_fidelidade.transform_distrib_penetracao import (
+    DT_CONS,
+    DT_PDV,
+    MAPA_CONSULTOR,
+    MAPA_PDV,
+    _data_do_nome_arquivo,
+    _data_filtros,
+    _processar_aba,
 )
 
 warnings.filterwarnings("ignore")
@@ -35,6 +52,8 @@ warnings.filterwarnings("ignore")
 logger = setup_logger(__name__)
 
 TABELA_PDV = "rawdata.extranet_gi_boletos_fidelidade"
+TABELA_DIST_PDV = "rawdata.extranet_gi_fidelidade_distrib_penetracao_pdv"
+TABELA_DIST_CONSULTOR = "rawdata.extranet_gi_fidelidade_distrib_penetracao_consultor"
 
 MAPEAMENTO_PDV = {
     "Unnamed: 0_level_0_CP/PDV/CONSULTOR": "pdv",
@@ -96,24 +115,53 @@ def metricas_banco(cursor, arquivo_xlsx: str) -> tuple[int, int]:
     return int(row[0]), int(row[1])
 
 
-def validar():
-    parser = argparse.ArgumentParser(
-        description="Validação PDV: linhas e soma boletos_fidelidade (planilha vs banco)",
+def metricas_banco_distrib_desafios(cursor, arquivo_xlsx: str, tabela: str) -> tuple[int, int]:
+    cursor.execute(
+        f"""
+        SELECT
+            COUNT(*)::bigint,
+            COALESCE(SUM(boletos_desafios_concluido), 0)::bigint
+        FROM {tabela}
+        WHERE arquivo_origem = %s
+        """,
+        (arquivo_xlsx,),
     )
-    add_fidelidade_date_args(parser)
-    args = parser.parse_args()
+    row = cursor.fetchone()
+    return int(row[0]), int(row[1])
 
-    try:
-        start_date_str, end_date_str = resolve_date_range_cli(args)
-    except ValueError as e:
-        logger.error("%s", e)
-        sys.exit(1)
 
+def metricas_distrib_xlsx(xlsx_path: str) -> tuple[int, int, int, int]:
+    """
+    PDV e Consultor: linhas e soma boletos_desafios_concluido (espelha transform_distrib_penetracao).
+    """
+    nome = os.path.basename(xlsx_path)
+    data = (
+        _data_do_nome_arquivo(nome)
+        or _data_filtros(xlsx_path)
+        or datetime.now().strftime("%Y-%m-%d")
+    )
+    now = datetime.now()
+    tdf_pdv = _processar_aba(xlsx_path, ["PDV"], MAPA_PDV, DT_PDV, nome, data, now)
+    tdf_cons = _processar_aba(
+        xlsx_path, ["Consultor", "CONSULTOR"], MAPA_CONSULTOR, DT_CONS, nome, data, now
+    )
+    if tdf_pdv is None:
+        raise ValueError("aba PDV: cabeçalho incompleto ou erro de leitura")
+    if tdf_cons is None:
+        raise ValueError("aba Consultor: cabeçalho incompleto ou erro de leitura")
+    n_pdv = len(tdf_pdv)
+    sum_pdv = int(tdf_pdv["boletos_desafios_concluido"].sum())
+    n_cons = len(tdf_cons)
+    sum_cons = int(tdf_cons["boletos_desafios_concluido"].sum())
+    return n_pdv, sum_pdv, n_cons, sum_cons
+
+
+def _validar_cupom(start_date_str: str, end_date_str: str) -> bool:
     path = setup_download_paths(subdirname="extranet_fidelidade")
     xlsx_paths = list_rawdata_xlsx_for_range(str(path["rawdata"]), start_date_str, end_date_str)
 
     logger.info(
-        "Validando %s a %s — %s planilha(s) em rawdata (PDV)",
+        "Cupom — validando %s a %s — %s planilha(s) em rawdata (PDV)",
         start_date_str,
         end_date_str,
         len(xlsx_paths),
@@ -121,7 +169,7 @@ def validar():
 
     if not xlsx_paths:
         logger.error("Nenhuma planilha fidelidade_* no intervalo.")
-        sys.exit(1)
+        return True
 
     params = get_creds_from_json(credfile="connectioneverest.json")
     conn = psycopg2.connect(**params)
@@ -160,6 +208,110 @@ def validar():
     finally:
         cursor.close()
         conn.close()
+
+    return failed
+
+
+def _validar_distrib_penetracao(start_date_str: str, end_date_str: str) -> bool:
+    path = setup_download_paths(
+        subdirname="extranet_fidelidade",
+        extradirs=["rawdata_distrib_penetracao"],
+    )
+    raw = str(path["rawdata_distrib_penetracao"])
+    xlsx_paths = list_rawdata_distrib_penetracao_xlsx_for_range(raw, start_date_str, end_date_str)
+
+    logger.info(
+        "Distrib. penetração — validando %s a %s — %s planilha(s) em rawdata_distrib_penetracao",
+        start_date_str,
+        end_date_str,
+        len(xlsx_paths),
+    )
+
+    if not xlsx_paths:
+        logger.error("Nenhuma planilha fidelidade_penetracao_* no intervalo.")
+        return True
+
+    params = get_creds_from_json(credfile="connectioneverest.json")
+    conn = psycopg2.connect(**params)
+    cursor = conn.cursor()
+
+    failed = False
+    try:
+        for xlsx_path in xlsx_paths:
+            nome = os.path.basename(xlsx_path)
+            try:
+                n_pdv_x, s_pdv_x, n_c_x, s_c_x = metricas_distrib_xlsx(xlsx_path)
+            except Exception as e:
+                logger.error("Erro ao ler %s: %s", nome, e)
+                failed = True
+                continue
+
+            n_pdv_db, s_pdv_db = metricas_banco_distrib_desafios(cursor, nome, TABELA_DIST_PDV)
+            n_c_db, s_c_db = metricas_banco_distrib_desafios(
+                cursor, nome, TABELA_DIST_CONSULTOR
+            )
+
+            ok_pdv = n_pdv_x == n_pdv_db and s_pdv_x == s_pdv_db
+            ok_c = n_c_x == n_c_db and s_c_x == s_c_db
+            if ok_pdv and ok_c:
+                logger.info(
+                    "OK %s — PDV: linhas=%s soma desafios=%s | Consultor: linhas=%s soma desafios=%s",
+                    nome,
+                    n_pdv_x,
+                    s_pdv_x,
+                    n_c_x,
+                    s_c_x,
+                )
+            else:
+                failed = True
+                logger.error(
+                    "Falha %s — PDV planilha linhas=%s soma=%s | banco linhas=%s soma=%s || "
+                    "Consultor planilha linhas=%s soma=%s | banco linhas=%s soma=%s",
+                    nome,
+                    n_pdv_x,
+                    s_pdv_x,
+                    n_pdv_db,
+                    s_pdv_db,
+                    n_c_x,
+                    s_c_x,
+                    n_c_db,
+                    s_c_db,
+                )
+    finally:
+        cursor.close()
+        conn.close()
+
+    return failed
+
+
+def validar():
+    parser = argparse.ArgumentParser(
+        description=(
+            "Validação: planilha vs banco (cupom — boletos_fidelidade; "
+            "distrib_penetracao — linhas/soma desafios PDV e Consultor)."
+        ),
+    )
+    add_fidelidade_date_args(parser)
+    parser.add_argument(
+        "--export",
+        dest="export_type",
+        choices=("cupom", "distrib_penetracao"),
+        default="cupom",
+        help="cupom: boletos fidelidade rawdata. distrib_penetracao: GI distrib. penetração.",
+    )
+    args = parser.parse_args()
+
+    try:
+        start_date_str, end_date_str = resolve_date_range_cli(args)
+    except ValueError as e:
+        logger.error("%s", e)
+        sys.exit(1)
+
+    export_type = str(args.export_type)
+    if export_type == "cupom":
+        failed = _validar_cupom(start_date_str, end_date_str)
+    else:
+        failed = _validar_distrib_penetracao(start_date_str, end_date_str)
 
     if failed:
         sys.exit(1)

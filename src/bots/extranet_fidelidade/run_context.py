@@ -14,6 +14,16 @@ from typing import List, Tuple
 
 FIDELIDADE_XLSX_RE = re.compile(r"^fidelidade_(\d{2}-\d{2}-\d{4})\.xlsx$", re.I)
 FIDELIDADE_CSV_RE = re.compile(r"^fidelidade_(\d{2}-\d{2}-\d{4})\.csv$", re.I)
+# Penetração GI: nome fidelidade_penetracao_<dd-mm-aaaa> — grupo1 na data = DD-MM-AAAA
+# (deve coincidir com %d-%m-%Y no extract; coluna banco aaaa-mm-dd vem do transform)
+FIDELIDADE_PENETRACAO_XLSX_RE = re.compile(
+    r"^fidelidade_penetra(?:cao|ção)_(\d{2}-\d{2}-\d{4})\.xlsx$",
+    re.I,
+)
+FIDELIDADE_PENETRACAO_CSV_RE = re.compile(
+    r"^fidelidade_penetra(?:cao|ção)_(\d{2}-\d{2}-\d{4})\.csv$",
+    re.I,
+)
 
 
 def get_default_dates() -> Tuple[str, str]:
@@ -86,6 +96,23 @@ def _files_in_range(root: str, pattern, start: str, end: str) -> List[str]:
 
 def list_rawdata_xlsx_for_range(rawdata_root: str, start: str, end: str) -> List[str]:
     return _files_in_range(rawdata_root, FIDELIDADE_XLSX_RE, start, end)
+
+
+def list_rawdata_distrib_penetracao_xlsx_for_range(
+    rawdata_root: str, start: str, end: str
+) -> List[str]:
+    """Arquivos `fidelidade_penetracao_*.xlsx` (e legado `fidelidade_penetração_*.xlsx`) em rawdata."""
+    return _files_in_range(rawdata_root, FIDELIDADE_PENETRACAO_XLSX_RE, start, end)
+
+
+def list_tratado_distrib_penetracao_csv_for_range(
+    tratado_pdv_dir: str, tratado_consultor_dir: str, start: str, end: str
+) -> Tuple[List[str], List[str]]:
+    """CSVs GI penetração nas pastas tratado_pdv / tratado_consultor `*_distrib_penetracao`."""
+    return (
+        _files_in_range(tratado_pdv_dir, FIDELIDADE_PENETRACAO_CSV_RE, start, end),
+        _files_in_range(tratado_consultor_dir, FIDELIDADE_PENETRACAO_CSV_RE, start, end),
+    )
 
 
 def list_tratado_csv_for_range(tratado_root: str, start: str, end: str) -> List[str]:

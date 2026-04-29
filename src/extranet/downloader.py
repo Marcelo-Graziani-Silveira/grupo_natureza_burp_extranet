@@ -2,10 +2,12 @@
 Rotina de download, que executa a autenticação da Extranet e baixa arquivos dos respectivos endpoints
 """
 from typing import List
+
 from extranet.client import ExtranetClient
 from extranet.endpoints import Endpoint
-from utils.path import get_creds_from_json, get_credentials_path, setup_download_paths
 from utils.logger import setup_logger
+from utils.path import get_creds_from_json, get_credentials_path, setup_download_paths
+
 logger = setup_logger(__name__)
 
 
@@ -40,6 +42,20 @@ def download(endpoints: List[Endpoint], credfile: str = 'login_extranet.json') -
             elif endpoint.label == 'extranet_treinamentos_pdv':
                 rawdata_paths = setup_download_paths(subdirname='extranet_treinamentos', extradirs=['rawdata_pessoa', 'rawdata_pdv'])
                 rawdata_path = rawdata_paths.get('rawdata_pdv', rawdata_paths['rawdata'])
+            elif endpoint.label == "extranet_fidelidade_penetração_desafio":
+                # Deve bater com o label do Endpoint em extract (penetração / distribuição).
+                # Mesma base que o cupom: .../extranet_fidelidade/; xlsx em rawdata_distrib_penetracao/
+                _extra = [
+                    "rawdata_distrib_penetracao",
+                    "download_distrib_penetracao",
+                    "tratado_pdv_distrib_penetracao",
+                    "tratado_consultor_distrib_penetracao",
+                ]
+                rawdata_paths = setup_download_paths(
+                    subdirname="extranet_fidelidade",
+                    extradirs=_extra,
+                )
+                rawdata_path = rawdata_paths["rawdata_distrib_penetracao"]
             else:
                 rawdata_paths = setup_download_paths(subdirname=endpoint.label)
                 rawdata_path = rawdata_paths['rawdata']
