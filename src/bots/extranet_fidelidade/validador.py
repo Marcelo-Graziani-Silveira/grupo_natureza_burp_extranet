@@ -9,6 +9,8 @@ Consultor, separadas) vs `extranet_gi_fidelidade_distrib_penetracao_*` — linha
 `boletos_desafios_concluido` por tabela (alinhado ao `transform_distrib_penetracao`).
 
 Intervalo de datas: igual ao extract/load — padrão [d-3, d-1]; `--data-inicio` / `--data-fim`.
+Planilha cujo nome é **exatamente o dia calendário d-3** (hoje − 3): sem abas CP/PDV/CONSULTOR a validação
+planilha↔banco é **pulada** (alinhado ao transform). Demais dias exigem layout completo.
 
 Exemplos:
     python -m bots.extranet_fidelidade.validador
@@ -31,10 +33,14 @@ from utils.logger import setup_logger
 from utils.path import get_creds_from_json, setup_download_paths
 from utils.transform_utils import normalize_dataframe, convert_dataframe_types
 
+from bots.extranet_fidelidade.transform import require_fidelidade_standard_tabs
 from bots.extranet_fidelidade.run_context import (
     add_fidelidade_date_args,
+    cupom_xlsx_basename_to_iso,
+    is_opcional_layout_d3,
     list_rawdata_distrib_penetracao_xlsx_for_range,
     list_rawdata_xlsx_for_range,
+    penetracao_xlsx_basename_to_iso,
     resolve_date_range_cli,
 )
 from bots.extranet_fidelidade.transform_distrib_penetracao import (
@@ -71,18 +77,26 @@ DICIONARIO_DTYPE_PDV = {
 }
 
 
-def metricas_pdv_xlsx(xlsx_path: str) -> tuple[int, int]:
+def metricas_pdv_xlsx(xlsx_path: str, tabs: dict | None = None) -> tuple[int, int]:
     """Mesma lógica da aba PDV em transform (inclui normalize + tipos)."""
     nome = os.path.basename(xlsx_path)
 
-    df_filtros = pd.read_excel(xlsx_path, sheet_name="FILTROS")
+    if tabs is None:
+        tabs = require_fidelidade_standard_tabs(xlsx_path, nome)
+
+    df_filtros = pd.read_excel(xlsx_path, sheet_name=tabs["filtros"])
     m = re.search(r"\d{2}/\d{2}/\d{4}", str(df_filtros["SELEÇÃO"][1]))
     if not m:
         raise ValueError("Data não encontrada nos filtros.")
     data_formatada = datetime.strptime(m.group(0), "%d/%m/%Y").strftime("%Y-%m-%d")
     dt_carga = datetime.now()
 
-    df = pd.read_excel(xlsx_path, sheet_name="PDV", skiprows=[2], header=[0, 1])
+    df = pd.read_excel(
+        xlsx_path,
+        sheet_name=tabs["pdv"],
+        skiprows=[2],
+        header=[0, 1],
+    )
     df.columns = ["_".join([str(c1), str(c2)]).strip() for c1, c2 in df.columns]
     df = df.rename(columns={k: v for k, v in MAPEAMENTO_PDV.items() if v is not None})
     df["data"] = data_formatada
@@ -130,20 +144,22 @@ def metricas_banco_distrib_desafios(cursor, arquivo_xlsx: str, tabela: str) -> t
     return int(row[0]), int(row[1])
 
 
-def metricas_distrib_xlsx(xlsx_path: str) -> tuple[int, int, int, int]:
+def metricas_distrib_xlsx(xlsx_path: str, tabs: dict | None = None) -> tuple[int, int, int, int]:
     """
     PDV e Consultor: linhas e soma boletos_desafios_concluido (espelha transform_distrib_penetracao).
     """
     nome = os.path.basename(xlsx_path)
+    if tabs is None:
+        tabs = require_fidelidade_standard_tabs(xlsx_path, nome)
     data = (
         _data_do_nome_arquivo(nome)
-        or _data_filtros(xlsx_path)
+        or _data_filtros(xlsx_path, tabs["filtros"])
         or datetime.now().strftime("%Y-%m-%d")
     )
     now = datetime.now()
-    tdf_pdv = _processar_aba(xlsx_path, ["PDV"], MAPA_PDV, DT_PDV, nome, data, now)
+    tdf_pdv = _processar_aba(xlsx_path, [tabs["pdv"]], MAPA_PDV, DT_PDV, nome, data, now)
     tdf_cons = _processar_aba(
-        xlsx_path, ["Consultor", "CONSULTOR"], MAPA_CONSULTOR, DT_CONS, nome, data, now
+        xlsx_path, [tabs["consultor"]], MAPA_CONSULTOR, DT_CONS, nome, data, now
     )
     if tdf_pdv is None:
         raise ValueError("aba PDV: cabeçalho incompleto ou erro de leitura")
@@ -179,8 +195,22 @@ def _validar_cupom(start_date_str: str, end_date_str: str) -> bool:
     try:
         for xlsx_path in xlsx_paths:
             nome = os.path.basename(xlsx_path)
+            file_d_iso = cupom_xlsx_basename_to_iso(nome)
             try:
-                n_xlsx, sum_xlsx = metricas_pdv_xlsx(xlsx_path)
+                tabs = require_fidelidade_standard_tabs(xlsx_path, nome)
+            except ValueError as e:
+                if is_opcional_layout_d3(file_d_iso) and "faltam abas obrigatórias" in str(e):
+                    logger.warning(
+                        "Cupom %s: d-3 (calendário) sem layout completo — validação ignorada (%s)",
+                        nome,
+                        e,
+                    )
+                    continue
+                logger.error("Erro ao ler %s: %s", nome, e)
+                failed = True
+                continue
+            try:
+                n_xlsx, sum_xlsx = metricas_pdv_xlsx(xlsx_path, tabs=tabs)
             except Exception as e:
                 logger.error("Erro ao ler %s: %s", nome, e)
                 failed = True
@@ -239,8 +269,22 @@ def _validar_distrib_penetracao(start_date_str: str, end_date_str: str) -> bool:
     try:
         for xlsx_path in xlsx_paths:
             nome = os.path.basename(xlsx_path)
+            file_d_iso = penetracao_xlsx_basename_to_iso(nome)
             try:
-                n_pdv_x, s_pdv_x, n_c_x, s_c_x = metricas_distrib_xlsx(xlsx_path)
+                tabs = require_fidelidade_standard_tabs(xlsx_path, nome)
+            except ValueError as e:
+                if is_opcional_layout_d3(file_d_iso) and "faltam abas obrigatórias" in str(e):
+                    logger.warning(
+                        "Distrib. %s: d-3 (calendário) sem layout completo — validação ignorada (%s)",
+                        nome,
+                        e,
+                    )
+                    continue
+                logger.error("Erro ao ler %s: %s", nome, e)
+                failed = True
+                continue
+            try:
+                n_pdv_x, s_pdv_x, n_c_x, s_c_x = metricas_distrib_xlsx(xlsx_path, tabs=tabs)
             except Exception as e:
                 logger.error("Erro ao ler %s: %s", nome, e)
                 failed = True

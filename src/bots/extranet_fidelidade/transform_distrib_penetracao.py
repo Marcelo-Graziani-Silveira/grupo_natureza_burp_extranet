@@ -24,8 +24,14 @@ de fevereiro). A coluna ``data`` no banco/CSV é **AAAA-MM-DD** (ex.: ``2026-01-
   some vários arquivos no intervalo, não um só).
 
 Lê: rawdata_distrib_penetracao/fidelidade_penetracao_*.xlsx
+
+Requer as abas FILTROS, CP, PDV e CONSULTOR (mesmo critério do cupom). **Arquivo em d-3 (calendário):**
+abas incompletas são ignoradas com aviso sem falha de tarefa; demais dias exigem layout completo.
+Se **qualquer** arquivo obrigatório falhar, encerra com código 1 no fim.
+
 Grava: tratado_*_distrib_penetracao/*.csv
 
+Como usar:
     python -m bots.extranet_fidelidade.transform_distrib_penetracao
     python -m bots.extranet_fidelidade.transform_distrib_penetracao --data-inicio YYYY-MM-DD --data-fim YYYY-MM-DD
 """
@@ -49,12 +55,49 @@ from utils.logger import setup_logger
 
 from bots.extranet_fidelidade.run_context import (
     add_fidelidade_date_args,
+    is_opcional_layout_d3,
     list_rawdata_distrib_penetracao_xlsx_for_range,
+    penetracao_xlsx_basename_to_iso,
     resolve_date_range_cli,
 )
 
 warnings.filterwarnings("ignore")
 logger = setup_logger(__name__)
+
+_REQUIRED_FIDELIDADE_TAB_KEYS = ("filtros", "cp", "pdv", "consultor")
+
+
+def _normalize_sheet_title(s: object) -> str:
+    t = str(s).replace("\xa0", " ").strip()
+    t = " ".join(t.split())
+    return t.casefold()
+
+
+def _tabs_normalized_map(path: str, engine: str = "openpyxl") -> dict[str, str]:
+    xl = pd.ExcelFile(path, engine=engine)
+    m: dict[str, str] = {}
+    for sh in xl.sheet_names:
+        k = _normalize_sheet_title(sh)
+        if k in m:
+            raise ValueError(
+                f"Duas abas equivalentes após normalizar ({k!r}): {m[k]!r} e {sh!r}"
+            )
+        m[k] = sh
+    return m
+
+
+def require_fidelidade_standard_tabs(path: str, nome_arquivo: str) -> dict[str, str]:
+    """Garante FILTROS, CP, PDV e CONSULTOR. Retorna mapa chave normalizada -> nome original da aba."""
+    m = _tabs_normalized_map(path)
+    missing = [k for k in _REQUIRED_FIDELIDADE_TAB_KEYS if k not in m]
+    if missing:
+        raise ValueError(
+            f"{nome_arquivo}: faltam abas obrigatórias {missing}. "
+            "Esperado: FILTROS, CP, PDV e CONSULTOR (tratamento e carga dependem desse layout). "
+            f"Encontradas (normalizadas): {sorted(m.keys())}"
+        )
+    return m
+
 
 _EXTRA = [
     "rawdata_distrib_penetracao",
@@ -189,9 +232,9 @@ def _rename_and_pct(df: pd.DataFrame, mapa: dict) -> pd.DataFrame:
     return out
 
 
-def _data_filtros(path: str) -> Optional[str]:
+def _data_filtros(path: str, filtros_sheet: str) -> Optional[str]:
     try:
-        f = pd.read_excel(path, sheet_name="FILTROS")
+        f = pd.read_excel(path, sheet_name=filtros_sheet, engine="openpyxl")
     except Exception as ex:
         logger.warning("FILTROS: %s", ex)
         return None
@@ -288,31 +331,55 @@ def transform_distrib_penetracao() -> None:
         logger.warning("Nenhum fidelidade_penetracao_*.xlsx (ou legado) em %s", raw)
         return
 
+    erros_arquivo = 0
+
     for file in files:
         nome = os.path.basename(file)
+        file_d_iso = penetracao_xlsx_basename_to_iso(nome)
         logger.info("--- %s", nome)
+        try:
+            tabs = require_fidelidade_standard_tabs(file, nome)
+        except ValueError as e:
+            if is_opcional_layout_d3(file_d_iso) and "faltam abas obrigatórias" in str(e):
+                logger.warning(
+                    "%s: layout de abas incompleto no d-3 (calendário) — ignorado, sem falha de tarefa: %s",
+                    nome,
+                    e,
+                )
+                continue
+            logger.error("%s", e)
+            erros_arquivo += 1
+            continue
         data = (
             _data_do_nome_arquivo(nome)
-            or _data_filtros(file)
+            or _data_filtros(file, tabs["filtros"])
             or datetime.now().strftime("%Y-%m-%d")
         )
         logger.info("  Coluna data = %s (prioridade: nome do arquivo > FILTROS > hoje)", data)
         now = datetime.now()
 
-        for label, dtip, mapa, abas, out_key in (
+        arquivo_ok = True
+        for label, dtip, mapa, tab_key, out_key in (
             (
                 "Consultor",
                 DT_CONS,
                 MAPA_CONSULTOR,
-                ["Consultor", "CONSULTOR"],
+                "consultor",
                 "tratado_consultor_distrib_penetracao",
             ),
-            ("PDV", DT_PDV, MAPA_PDV, ["PDV"], "tratado_pdv_distrib_penetracao"),
+            ("PDV", DT_PDV, MAPA_PDV, "pdv", "tratado_pdv_distrib_penetracao"),
         ):
             try:
-                tdf = _processar_aba(file, abas, mapa, dtip, nome, data, now)
+                tdf = _processar_aba(file, [tabs[tab_key]], mapa, dtip, nome, data, now)
                 if tdf is None:
-                    continue
+                    logger.error(
+                        "%s: cabeçalho incompleto ou falha na aba %s (%s)",
+                        nome,
+                        label,
+                        tabs[tab_key],
+                    )
+                    arquivo_ok = False
+                    break
                 if "boletos_desafios_concluido" in tdf.columns:
                     soma = tdf["boletos_desafios_concluido"].sum()
                     logger.info(
@@ -329,9 +396,21 @@ def transform_distrib_penetracao() -> None:
                 )
                 logger.info("  %s: CSV %s", label, out)
             except Exception as e:
-                logger.exception("  %s: %s", label, e)
+                logger.exception("%s — aba %s: %s", nome, label, e)
+                arquivo_ok = False
+                break
+        if not arquivo_ok:
+            erros_arquivo += 1
 
-    logger.info("Fim.")
+    if erros_arquivo > 0:
+        logger.error(
+            "Transformação GI distrib./penetração terminou com %s arquivo(s) com falha (de %s no intervalo).",
+            erros_arquivo,
+            len(files),
+        )
+        sys.exit(1)
+
+    logger.info("Fim: %s arquivo(s) sem falha.", len(files))
 
 
 if __name__ == "__main__":

@@ -9,8 +9,8 @@ from __future__ import annotations
 import argparse
 import os
 import re
-from datetime import datetime, timedelta
-from typing import List, Tuple
+from datetime import date, datetime, timedelta
+from typing import List, Optional, Tuple
 
 FIDELIDADE_XLSX_RE = re.compile(r"^fidelidade_(\d{2}-\d{2}-\d{4})\.xlsx$", re.I)
 FIDELIDADE_CSV_RE = re.compile(r"^fidelidade_(\d{2}-\d{2}-\d{4})\.csv$", re.I)
@@ -32,6 +32,40 @@ def get_default_dates() -> Tuple[str, str]:
     data_inicial = (hoje - timedelta(days=3)).strftime("%Y-%m-%d")
     data_final = (hoje - timedelta(days=1)).strftime("%Y-%m-%d")
     return data_inicial, data_final
+
+
+def calendar_d_minus_3_iso() -> str:
+    """Data (AAAA-MM-DD) do relatório em d-3, usando calendário local da máquina (mesma base do extract padrão)."""
+    return (date.today() - timedelta(days=3)).strftime("%Y-%m-%d")
+
+
+def cupom_xlsx_basename_to_iso(basename: str) -> Optional[str]:
+    """AAA-MM-DD extraído de ``fidelidade_DD-MM-AAAA.xlsx``, ou None se o nome não bater."""
+    m = FIDELIDADE_XLSX_RE.match(basename)
+    if not m:
+        return None
+    d = datetime.strptime(m.group(1), "%d-%m-%Y").date()
+    return d.strftime("%Y-%m-%d")
+
+
+def penetracao_xlsx_basename_to_iso(basename: str) -> Optional[str]:
+    """AAA-MM-DD extraído de ``fidelidade_penetracao_*`` / ``fidelidade_penetração_*``, ou None."""
+    m = FIDELIDADE_PENETRACAO_XLSX_RE.match(basename)
+    if not m:
+        return None
+    d = datetime.strptime(m.group(1), "%d-%m-%Y").date()
+    return d.strftime("%Y-%m-%d")
+
+
+def is_opcional_layout_d3(file_date_iso: Optional[str]) -> bool:
+    """
+    Planilha cujo período no nome corresponde ao **d-3 em calendário** (hoje − 3):
+    se faltarem abas obrigatórias, o fluxo pode ignorar sem contar falha.
+    Demais dias (ex.: d-2, d-1 na janela padrão) exigem FILTROS, CP, PDV e CONSULTOR.
+    """
+    if not file_date_iso:
+        return False
+    return file_date_iso == calendar_d_minus_3_iso()
 
 
 def validate_date(date_str: str) -> bool:
