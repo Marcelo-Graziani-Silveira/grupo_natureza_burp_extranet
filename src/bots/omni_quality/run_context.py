@@ -1,7 +1,8 @@
 """
 Contexto compartilhado omni_quality: intervalo de datas e nome do arquivo gerado pelo extract.
 
-Padrão do extract (sem argumentos): primeiro dia do mês corrente até ontem (d-1).
+Padrão do extract (sem argumentos): primeiro dia do mês de d-1 até ontem (d-1).
+No dia 1º, d-1 cai no mês anterior, então o padrão fecha o mês anterior completo.
 """
 from __future__ import annotations
 
@@ -14,10 +15,16 @@ from _Modulo_natureza import ciclos_db
 
 
 def get_default_dates() -> Tuple[str, str]:
-    """Primeiro dia do mês atual (00:00) até ontem (d-1), formato YYYY-MM-DD."""
+    """Primeiro dia do mês de d-1 até ontem (d-1), formato YYYY-MM-DD.
+
+    Ancorado no mês de d-1 (a data de fim), não no mês de hoje, garantindo
+    início <= fim. No dia 1º, d-1 cai no mês anterior, então o padrão vira o
+    mês anterior completo (ex.: rodando em 01/06 -> 01/05 a 31/05), em vez de
+    gerar início > fim (que dispararia a validação em resolve_date_range).
+    """
     today = datetime.now()
     yesterday = today - timedelta(days=1)
-    first_day_of_month = today.replace(day=1)
+    first_day_of_month = yesterday.replace(day=1)
     return first_day_of_month.strftime("%Y-%m-%d"), yesterday.strftime("%Y-%m-%d")
 
 
