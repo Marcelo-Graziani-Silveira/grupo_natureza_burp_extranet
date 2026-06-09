@@ -31,8 +31,16 @@ from utils.path import get_creds_from_json
 
 logger = setup_logger(__name__)
 
-# 1 loja basta — a validação do período não depende das lojas.
-STORE_CODES = [24055]
+# A API DEDUPA exports do mesmo (loja, cp, user): enquanto há um export em
+# andamento, novas criações devolvem o MESMO requestId, ignorando o período.
+# Por isso usamos uma LOJA DISTINTA por candidato (export único => status real).
+STORE_POOL = [
+    24055, 23259, 910030, 22241, 22455, 13050, 5668, 13045, 22013, 22001, 22012, 21002, 22011,
+    17318, 14618, 13401, 35779, 13837, 13841, 35777, 14226, 35780, 900858, 35774, 35775, 35776,
+    20040, 20041, 8033, 7731, 8032, 4335, 4336, 4338, 4339, 5959, 7444, 6058, 12425, 12446,
+    12529, 12535, 12762, 12763, 12921, 910235, 22242, 23092, 22628, 22015, 22014, 13765, 21825,
+    18870, 20022, 21302, 21344,
+]
 CP_ID = "10145"
 REPORT_TYPE = "REPOSICAO"
 
@@ -79,29 +87,38 @@ def main() -> int:
     print()
 
     resultados = []
-    for periodo in candidatos:
+    seen_ids: dict[str, str] = {}
+    for idx, periodo in enumerate(candidatos):
+        loja = STORE_POOL[idx % len(STORE_POOL)]
         try:
             rid = client.create_report_only(
-                store_codes=STORE_CODES,
+                store_codes=[loja],
                 report_type=REPORT_TYPE,
                 cp_id=CP_ID,
                 file_type="XLSX",
                 filter_historic_period=periodo,
             )
-            verdict, status, msg = _classificar(mgr, rid)
+            if rid in seen_ids:
+                # id repetido => a API ainda dedupou (provável 1 export/usuário em
+                # andamento). Resultado não confiável para este candidato.
+                verdict, status, msg = "DEDUP?", None, f"mesmo id de {seen_ids[rid]!r}"
+            else:
+                seen_ids[rid] = periodo
+                verdict, status, msg = _classificar(mgr, rid)
         except Exception as e:  # noqa: BLE001 — sonda: queremos seguir testando
             verdict, status, msg = "EXCECAO", None, str(e)[:160]
         resultados.append((periodo, verdict, status, msg))
-        print(f"  {periodo!r:<22} -> {verdict:<9} (status={status}) {msg}")
+        print(f"  loja {loja} | {periodo!r:<12} -> {verdict:<9} (status={status}) {msg}")
+        time.sleep(1)
 
     print("\n===== RESUMO =====")
     validos = [p for p, v, *_ in resultados if v.startswith("VALIDO")]
     invalidos = [p for p, v, *_ in resultados if v == "INVALIDO"]
-    outros = [(p, v) for p, v, *_ in resultados if v in ("ERRO", "EXCECAO")]
+    inconclusivos = [(p, v) for p, v, *_ in resultados if v in ("ERRO", "EXCECAO", "DEDUP?")]
     print("ACEITOS pela API :", validos or "(nenhum)")
     print("INVALIDOS        :", invalidos or "(nenhum)")
-    if outros:
-        print("OUTROS erros     :", outros)
+    if inconclusivos:
+        print("INCONCLUSIVOS    :", inconclusivos)
     print("\n-> Ajustar o _FILTER_ENUM da DAG reprocessar_extranet_mar_reposicao para os ACEITOS.")
     return 0
 
